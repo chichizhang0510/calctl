@@ -16,7 +16,7 @@ teardown() {
     # Add event and get ID
     EVENT_ID=$(calctl --json add \
         --title "Team Meeting" \
-        --date "2026-02-10" \
+        --date "2027-02-10" \
         --time "14:00" \
         --duration 60 \
         --description "Weekly sync" \
@@ -28,7 +28,7 @@ teardown() {
     [ "$status" -eq 0 ]
     [[ "$output" =~ "ID: $EVENT_ID" ]] || [[ "$output" =~ "$EVENT_ID" ]]
     [[ "$output" =~ "Team Meeting" ]]
-    [[ "$output" =~ "2026-02-10" ]]
+    [[ "$output" =~ "2027-02-10" ]]
     [[ "$output" =~ "14:00" ]]
     [[ "$output" =~ "60 min" ]] || [[ "$output" =~ "60" ]]
     [[ "$output" =~ "Weekly sync" ]]
@@ -38,7 +38,7 @@ teardown() {
 @test "show: displays event with minimal fields" {
     EVENT_ID=$(calctl --json add \
         --title "Simple Event" \
-        --date "2026-02-10" \
+        --date "2027-02-10" \
         --time "10:00" \
         --duration 30 \
         | python3 -c "import sys, json; print(json.load(sys.stdin)[0]['id'])")
@@ -52,7 +52,7 @@ teardown() {
 @test "show: JSON output returns valid JSON" {
     EVENT_ID=$(calctl --json add \
         --title "Test" \
-        --date "2026-02-10" \
+        --date "2027-02-10" \
         --time "10:00" \
         --duration 30 \
         | python3 -c "import sys, json; print(json.load(sys.stdin)[0]['id'])")
@@ -81,9 +81,9 @@ assert data['event']['id'] == '$EVENT_ID'
 
 @test "show: displays conflicts when they exist" {
     # Add two overlapping events with --force
-    EVENT1_ID=$(calctl --json add --title "Event 1" --date "2026-02-10" --time "14:00" --duration 60 | python3 -c "import sys, json; print(json.load(sys.stdin)[0]['id'])")
+    EVENT1_ID=$(calctl --json add --title "Event 1" --date "2027-02-10" --time "14:00" --duration 60 | python3 -c "import sys, json; print(json.load(sys.stdin)[0]['id'])")
     
-    EVENT2_ID=$(calctl --json add --title "Event 2" --date "2026-02-10" --time "14:30" --duration 60 --force | python3 -c "import sys, json; print(json.load(sys.stdin)[0]['id'])")
+    EVENT2_ID=$(calctl --json add --title "Event 2" --date "2027-02-10" --time "14:30" --duration 60 --force | python3 -c "import sys, json; print(json.load(sys.stdin)[0]['id'])")
     
     # Show event should display conflicts
     run calctl show "$EVENT2_ID"
@@ -93,7 +93,7 @@ assert data['event']['id'] == '$EVENT_ID'
 }
 
 @test "show: displays no conflicts when none exist" {
-    EVENT_ID=$(calctl --json add --title "Solo Event" --date "2026-02-10" --time "10:00" --duration 30 | python3 -c "import sys, json; print(json.load(sys.stdin)[0]['id'])")
+    EVENT_ID=$(calctl --json add --title "Solo Event" --date "2027-02-10" --time "10:00" --duration 30 | python3 -c "import sys, json; print(json.load(sys.stdin)[0]['id'])")
     
     run calctl show "$EVENT_ID"
     
@@ -102,7 +102,7 @@ assert data['event']['id'] == '$EVENT_ID'
 }
 
 @test "show: displays created and updated timestamps" {
-    EVENT_ID=$(calctl --json add --title "Test" --date "2026-02-10" --time "10:00" --duration 30 | python3 -c "import sys, json; print(json.load(sys.stdin)[0]['id'])")
+    EVENT_ID=$(calctl --json add --title "Test" --date "2027-02-10" --time "10:00" --duration 30 | python3 -c "import sys, json; print(json.load(sys.stdin)[0]['id'])")
     
     run calctl show "$EVENT_ID"
     
@@ -112,7 +112,7 @@ assert data['event']['id'] == '$EVENT_ID'
 }
 
 @test "show: displays end time calculation" {
-    EVENT_ID=$(calctl --json add --title "Test" --date "2026-02-10" --time "14:00" --duration 90 | python3 -c "import sys, json; print(json.load(sys.stdin)[0]['id'])")
+    EVENT_ID=$(calctl --json add --title "Test" --date "2027-02-10" --time "14:00" --duration 90 | python3 -c "import sys, json; print(json.load(sys.stdin)[0]['id'])")
     
     run calctl show "$EVENT_ID"
     

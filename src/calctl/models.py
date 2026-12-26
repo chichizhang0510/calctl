@@ -1,55 +1,59 @@
-'''
-Domain models for calctl
+"""Domain models for calctl.
 
-This module defines the core data structures used by the calendar
-application. These models represent valid domain objects and contain
-no I/O or CLI-related logic.
-'''
+These types represent valid calendar domain objects and contain no I/O
+or CLI concerns. Timestamps are naive local datetimes by design: calctl
+is a personal local calendar without timezone conversion.
+"""
+
+from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 
 
-# @dataclass generate __init__ method, __repr__, __eq__, __hash__, __str__ methods
-# frozen=True makes the class immutable
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Event:
-    '''
-    Represents a single calendar event.
+    """Immutable calendar event.
 
-    An Event is an immutable domain object that contains the essential
-    information of a calendar entry, including its time range and
-    metadata. All time-based calculations (e.g. start and end datetime)
-    are encapsulated within this class.
-    '''
+    Time range is a half-open interval ``[start_dt(), end_dt())`` on a
+    single local calendar day. Events that would cross midnight are
+    rejected by the service layer.
+
+    Field names ``create_at`` / ``update_at`` are kept for on-disk and
+    test compatibility; public JSON output maps them to ``created_at`` /
+    ``updated_at``.
+    """
+
     id: str
     title: str
     description: str | None
-    date: date  # date is a date object. It's safer than string because it's immutable.
-    start_time: str  # because CLI arguments are always strings.
+    date: date
+    start_time: str  # normalized HH:MM (24-hour)
     duration_min: int
     location: str | None
     create_at: datetime
     update_at: datetime
+    series_id: str | None = None  # shared id for recurring occurrences
 
     def start_dt(self) -> datetime:
-        """
-        Compute the start datetime of the event.
-
-        Returns:
-            datetime: A datetime object representing the start time of the event.
-        """
-        return datetime.combine(
-            self.date,
-            datetime.strptime(self.start_time, '%H:%M').time()  # string parse time: change string to time object. time() only return time not date
-        )
+        """Return the event start as a local datetime."""
+        hour, minute = (int(part) for part in self.start_time.split(":", 1))
+        return datetime.combine(self.date, time(hour=hour, minute=minute))
 
     def end_dt(self) -> datetime:
-        """
-        Compute the end datetime of the event.
+        """Return the event end as a local datetime (exclusive bound)."""
+        return self.start_dt() + timedelta(minutes=self.duration_min)
 
-        Returns:
-            datetime: A datetime object representing the end time of the event,
-            calculated by adding the duration to the start datetime.
-        """
-        return self.start_dt() + timedelta(minutes=self.duration_min)  # timedelta is difference between two dates or times. minutes is the unit of time.
+    def crosses_midnight(self) -> bool:
+        """True when the computed end falls on a later calendar day."""
+        return self.end_dt().date() != self.date
+
+    @property
+    def created_at(self) -> datetime:
+        """Alias for create_at (preferred public name)."""
+        return self.create_at
+
+    @property
+    def updated_at(self) -> datetime:
+        """Alias for update_at (preferred public name)."""
+        return self.update_at

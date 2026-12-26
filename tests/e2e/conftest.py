@@ -75,22 +75,28 @@ def run_calctl(*args, input_text=None, check=False):
         subprocess.CompletedProcess: Result with stdout, stderr, returncode
     
     Example:
-        result = run_calctl('add', '--title', 'Meeting', 
-                           '--date', '2026-02-10', '--time', '14:00', 
+        result = run_calctl('add', '--title', 'Meeting',
+                           '--date', '2027-02-10', '--time', '14:00',
                            '--duration', '60')
         assert result.returncode == 0
         assert 'created successfully' in result.stdout
     """
-    cmd = ['calctl'] + list(args)
-    
+    import sys
+    import shutil
+
+    if shutil.which("calctl"):
+        cmd = ["calctl", *args]
+    else:
+        cmd = [sys.executable, "-m", "calctl", *args]
+
     result = subprocess.run(
         cmd,
         capture_output=True,
         text=True,
         input=input_text,
-        check=check
+        check=check,
     )
-    
+
     return result
 
 

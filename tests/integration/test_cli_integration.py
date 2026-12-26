@@ -74,7 +74,7 @@ class TestCLIAddCommand:
         stdout, stderr, code = run_cli_command(
             'add',
             '--title', 'Team Meeting',
-            '--date', '2026-02-10',
+            '--date', '2027-02-10',
             '--time', '14:00',
             '--duration', '60'
         )
@@ -93,7 +93,7 @@ class TestCLIAddCommand:
         stdout, stderr, code = run_cli_command(
             'add',
             '--title', 'Important Meeting',
-            '--date', '2026-02-10',
+            '--date', '2027-02-10',
             '--time', '14:00',
             '--duration', '90',
             '--description', 'Quarterly review',
@@ -116,7 +116,7 @@ class TestCLIAddCommand:
         stdout, stderr, code = run_cli_command(
             'add',
             '--title', 'Standup',
-            '--date', '2026-02-10',
+            '--date', '2027-02-10',
             '--time', '09:00',
             '--duration', '15',
             '--repeat', 'daily',
@@ -136,7 +136,7 @@ class TestCLIAddCommand:
         stdout, stderr, code = run_cli_command(
             'add',
             '--title', 'Team Sync',
-            '--date', '2026-02-10',
+            '--date', '2027-02-10',
             '--time', '14:00',
             '--duration', '60',
             '--repeat', 'weekly',
@@ -151,9 +151,9 @@ class TestCLIAddCommand:
         
         # Verify dates are 7 days apart
         dates = [event['date'] for event in data['events']]
-        assert dates[0] == '2026-02-10'
-        assert dates[1] == '2026-02-17'
-        assert dates[2] == '2026-02-24'
+        assert dates[0] == '2027-02-10'
+        assert dates[1] == '2027-02-17'
+        assert dates[2] == '2027-02-24'
     
     def test_add_with_conflict_error(self, isolated_cli_env):
         """Test that conflicting events are rejected"""
@@ -161,7 +161,7 @@ class TestCLIAddCommand:
         run_cli_command(
             'add',
             '--title', 'Meeting 1',
-            '--date', '2026-02-10',
+            '--date', '2027-02-10',
             '--time', '14:00',
             '--duration', '60'
         )
@@ -170,7 +170,7 @@ class TestCLIAddCommand:
         stdout, stderr, code = run_cli_command(
             'add',
             '--title', 'Meeting 2',
-            '--date', '2026-02-10',
+            '--date', '2027-02-10',
             '--time', '14:30',
             '--duration', '60'
         )
@@ -184,7 +184,7 @@ class TestCLIAddCommand:
         run_cli_command(
             'add',
             '--title', 'Meeting 1',
-            '--date', '2026-02-10',
+            '--date', '2027-02-10',
             '--time', '14:00',
             '--duration', '60'
         )
@@ -193,7 +193,7 @@ class TestCLIAddCommand:
         stdout, stderr, code = run_cli_command(
             'add',
             '--title', 'Meeting 2',
-            '--date', '2026-02-10',
+            '--date', '2027-02-10',
             '--time', '14:30',
             '--duration', '60',
             '--force'
@@ -224,7 +224,7 @@ class TestCLIAddCommand:
         stdout, stderr, code = run_cli_command(
             'add',
             '--title', 'Meeting',
-            '--date', '2026-02-10',
+            '--date', '2027-02-10',
             '--time', '2:30pm',  # Wrong format
             '--duration', '60'
         )
@@ -246,9 +246,9 @@ class TestCLIListCommand:
     def test_list_multiple_events(self, isolated_cli_env):
         """Test listing multiple events"""
         # Add several events
-        run_cli_command('add', '--title', 'Event 1', '--date', '2026-02-10', '--time', '09:00', '--duration', '30')
-        run_cli_command('add', '--title', 'Event 2', '--date', '2026-02-10', '--time', '14:00', '--duration', '45')
-        run_cli_command('add', '--title', 'Event 3', '--date', '2026-02-11', '--time', '10:00', '--duration', '60')
+        run_cli_command('add', '--title', 'Event 1', '--date', '2027-02-10', '--time', '09:00', '--duration', '30')
+        run_cli_command('add', '--title', 'Event 2', '--date', '2027-02-10', '--time', '14:00', '--duration', '45')
+        run_cli_command('add', '--title', 'Event 3', '--date', '2027-02-11', '--time', '10:00', '--duration', '60')
         
         # List all
         stdout, stderr, code = run_cli_command('list')
@@ -277,15 +277,15 @@ class TestCLIListCommand:
     def test_list_with_date_range(self, isolated_cli_env):
         """Test listing with date range filter"""
         # Add events across different dates
-        run_cli_command('add', '--title', 'Event 1', '--date', '2026-02-10', '--time', '10:00', '--duration', '30')
-        run_cli_command('add', '--title', 'Event 2', '--date', '2026-02-15', '--time', '10:00', '--duration', '30')
-        run_cli_command('add', '--title', 'Event 3', '--date', '2026-02-20', '--time', '10:00', '--duration', '30')
+        run_cli_command('add', '--title', 'Event 1', '--date', '2027-02-10', '--time', '10:00', '--duration', '30')
+        run_cli_command('add', '--title', 'Event 2', '--date', '2027-02-15', '--time', '10:00', '--duration', '30')
+        run_cli_command('add', '--title', 'Event 3', '--date', '2027-02-20', '--time', '10:00', '--duration', '30')
         
         # List events in range
         stdout, stderr, code = run_cli_command(
             'list',
-            '--from', '2026-02-12',
-            '--to', '2026-02-18'
+            '--from', '2027-02-12',
+            '--to', '2027-02-18'
         )
         
         assert code == 0
@@ -296,7 +296,7 @@ class TestCLIListCommand:
     def test_list_json_output(self, isolated_cli_env):
         """Test JSON output format"""
         # Add event
-        run_cli_command('add', '--title', 'Test Event', '--date', '2026-02-10', '--time', '10:00', '--duration', '30')
+        run_cli_command('add', '--title', 'Test Event', '--date', '2027-02-10', '--time', '10:00', '--duration', '30')
         
         # List with JSON format
         stdout, stderr, code = run_cli_command('--json', 'list')
@@ -319,7 +319,7 @@ class TestCLIShowCommand:
         stdout_add, _, _ = run_cli_command(
             'add',
             '--title', 'Test Event',
-            '--date', '2026-02-10',
+            '--date', '2027-02-10',
             '--time', '10:00',
             '--duration', '60',
             '--description', 'Test description',
@@ -349,8 +349,8 @@ class TestCLIShowCommand:
     def test_show_with_conflicts(self, isolated_cli_env):
         """Test showing event with conflicts"""
         # Add overlapping events
-        run_cli_command('add', '--title', 'Event 1', '--date', '2026-02-10', '--time', '10:00', '--duration', '60')
-        run_cli_command('add', '--title', 'Event 2', '--date', '2026-02-10', '--time', '10:30', '--duration', '60', '--force')
+        run_cli_command('add', '--title', 'Event 1', '--date', '2027-02-10', '--time', '10:00', '--duration', '60')
+        run_cli_command('add', '--title', 'Event 2', '--date', '2027-02-10', '--time', '10:30', '--duration', '60', '--force')
         
         # Get first event ID
         with open(isolated_cli_env, 'r') as f:
@@ -366,7 +366,7 @@ class TestCLIShowCommand:
     def test_show_json_output(self, isolated_cli_env):
         """Test show command with JSON output"""
         # Add event
-        run_cli_command('add', '--title', 'Test', '--date', '2026-02-10', '--time', '10:00', '--duration', '30')
+        run_cli_command('add', '--title', 'Test', '--date', '2027-02-10', '--time', '10:00', '--duration', '30')
         
         with open(isolated_cli_env, 'r') as f:
             data = json.load(f)
@@ -387,7 +387,7 @@ class TestCLIDeleteCommand:
     def test_delete_by_id_with_force(self, isolated_cli_env):
         """Test deleting event by ID with --force"""
         # Add event
-        run_cli_command('add', '--title', 'To Delete', '--date', '2026-02-10', '--time', '10:00', '--duration', '30')
+        run_cli_command('add', '--title', 'To Delete', '--date', '2027-02-10', '--time', '10:00', '--duration', '30')
         
         with open(isolated_cli_env, 'r') as f:
             data = json.load(f)
@@ -407,7 +407,7 @@ class TestCLIDeleteCommand:
     def test_delete_by_id_dry_run(self, isolated_cli_env):
         """Test delete with --dry-run"""
         # Add event
-        run_cli_command('add', '--title', 'Test', '--date', '2026-02-10', '--time', '10:00', '--duration', '30')
+        run_cli_command('add', '--title', 'Test', '--date', '2027-02-10', '--time', '10:00', '--duration', '30')
         
         with open(isolated_cli_env, 'r') as f:
             data = json.load(f)
@@ -427,12 +427,12 @@ class TestCLIDeleteCommand:
     def test_delete_by_date_with_force(self, isolated_cli_env):
         """Test deleting all events on a date"""
         # Add multiple events on same date
-        run_cli_command('add', '--title', 'Event 1', '--date', '2026-02-10', '--time', '09:00', '--duration', '30')
-        run_cli_command('add', '--title', 'Event 2', '--date', '2026-02-10', '--time', '14:00', '--duration', '30')
-        run_cli_command('add', '--title', 'Event 3', '--date', '2026-02-11', '--time', '10:00', '--duration', '30')
+        run_cli_command('add', '--title', 'Event 1', '--date', '2027-02-10', '--time', '09:00', '--duration', '30')
+        run_cli_command('add', '--title', 'Event 2', '--date', '2027-02-10', '--time', '14:00', '--duration', '30')
+        run_cli_command('add', '--title', 'Event 3', '--date', '2027-02-11', '--time', '10:00', '--duration', '30')
         
-        # Delete all on 2026-02-10
-        stdout, stderr, code = run_cli_command('delete', '--date', '2026-02-10', '--force')
+        # Delete all on 2027-02-10
+        stdout, stderr, code = run_cli_command('delete', '--date', '2027-02-10', '--force')
         
         assert code == 0
         assert '2' in stdout  # Should mention 2 events deleted
@@ -457,7 +457,7 @@ class TestCLIEditCommand:
     def test_edit_event_title(self, isolated_cli_env):
         """Test editing event title"""
         # Add event
-        run_cli_command('add', '--title', 'Original', '--date', '2026-02-10', '--time', '10:00', '--duration', '30')
+        run_cli_command('add', '--title', 'Original', '--date', '2027-02-10', '--time', '10:00', '--duration', '30')
         
         with open(isolated_cli_env, 'r') as f:
             data = json.load(f)
@@ -477,7 +477,7 @@ class TestCLIEditCommand:
     def test_edit_multiple_fields(self, isolated_cli_env):
         """Test editing multiple fields at once"""
         # Add event
-        run_cli_command('add', '--title', 'Original', '--date', '2026-02-10', '--time', '10:00', '--duration', '30')
+        run_cli_command('add', '--title', 'Original', '--date', '2027-02-10', '--time', '10:00', '--duration', '30')
         
         with open(isolated_cli_env, 'r') as f:
             data = json.load(f)
@@ -504,8 +504,8 @@ class TestCLIEditCommand:
     def test_edit_creates_conflict_error(self, isolated_cli_env):
         """Test that editing to create conflict fails"""
         # Add two events
-        run_cli_command('add', '--title', 'Event 1', '--date', '2026-02-10', '--time', '10:00', '--duration', '60')
-        run_cli_command('add', '--title', 'Event 2', '--date', '2026-02-10', '--time', '14:00', '--duration', '60')
+        run_cli_command('add', '--title', 'Event 1', '--date', '2027-02-10', '--time', '10:00', '--duration', '60')
+        run_cli_command('add', '--title', 'Event 2', '--date', '2027-02-10', '--time', '14:00', '--duration', '60')
         
         with open(isolated_cli_env, 'r') as f:
             data = json.load(f)
@@ -524,9 +524,9 @@ class TestCLISearchCommand:
     def test_search_finds_events(self, isolated_cli_env):
         """Test searching for events"""
         # Add events
-        run_cli_command('add', '--title', 'Team Meeting', '--date', '2026-02-10', '--time', '10:00', '--duration', '30')
-        run_cli_command('add', '--title', 'Lunch Break', '--date', '2026-02-10', '--time', '12:00', '--duration', '60')
-        run_cli_command('add', '--title', 'Client Meeting', '--date', '2026-02-11', '--time', '14:00', '--duration', '60')
+        run_cli_command('add', '--title', 'Team Meeting', '--date', '2027-02-10', '--time', '10:00', '--duration', '30')
+        run_cli_command('add', '--title', 'Lunch Break', '--date', '2027-02-10', '--time', '12:00', '--duration', '60')
+        run_cli_command('add', '--title', 'Client Meeting', '--date', '2027-02-11', '--time', '14:00', '--duration', '60')
         
         # Search for "meeting"
         stdout, stderr, code = run_cli_command('search', 'meeting')
@@ -538,7 +538,7 @@ class TestCLISearchCommand:
     
     def test_search_case_insensitive(self, isolated_cli_env):
         """Test that search is case-insensitive"""
-        run_cli_command('add', '--title', 'IMPORTANT Event', '--date', '2026-02-10', '--time', '10:00', '--duration', '30')
+        run_cli_command('add', '--title', 'IMPORTANT Event', '--date', '2027-02-10', '--time', '10:00', '--duration', '30')
         
         stdout, stderr, code = run_cli_command('search', 'important')
         
@@ -547,7 +547,7 @@ class TestCLISearchCommand:
     
     def test_search_no_results(self, isolated_cli_env):
         """Test search with no matching events"""
-        run_cli_command('add', '--title', 'Meeting', '--date', '2026-02-10', '--time', '10:00', '--duration', '30')
+        run_cli_command('add', '--title', 'Meeting', '--date', '2027-02-10', '--time', '10:00', '--duration', '30')
         
         stdout, stderr, code = run_cli_command('search', 'nonexistent')
         
@@ -574,12 +574,12 @@ class TestCLIAgendaCommand:
     def test_agenda_specific_date(self, isolated_cli_env):
         """Test agenda for specific date"""
         # Add events on different dates
-        run_cli_command('add', '--title', 'Event 1', '--date', '2026-02-10', '--time', '09:00', '--duration', '30')
-        run_cli_command('add', '--title', 'Event 2', '--date', '2026-02-10', '--time', '14:00', '--duration', '30')
-        run_cli_command('add', '--title', 'Event 3', '--date', '2026-02-11', '--time', '10:00', '--duration', '30')
+        run_cli_command('add', '--title', 'Event 1', '--date', '2027-02-10', '--time', '09:00', '--duration', '30')
+        run_cli_command('add', '--title', 'Event 2', '--date', '2027-02-10', '--time', '14:00', '--duration', '30')
+        run_cli_command('add', '--title', 'Event 3', '--date', '2027-02-11', '--time', '10:00', '--duration', '30')
         
         # Get agenda for specific date
-        stdout, stderr, code = run_cli_command('agenda', '--date', '2026-02-10')
+        stdout, stderr, code = run_cli_command('agenda', '--date', '2027-02-10')
         
         assert code == 0
         assert 'Event 1' in stdout
@@ -589,9 +589,9 @@ class TestCLIAgendaCommand:
     def test_agenda_week(self, isolated_cli_env):
         """Test weekly agenda"""
         # Add events across week
-        run_cli_command('add', '--title', 'Monday', '--date', '2026-02-09', '--time', '10:00', '--duration', '30')
-        run_cli_command('add', '--title', 'Wednesday', '--date', '2026-02-11', '--time', '10:00', '--duration', '30')
-        run_cli_command('add', '--title', 'Friday', '--date', '2026-02-13', '--time', '10:00', '--duration', '30')
+        run_cli_command('add', '--title', 'Monday', '--date', '2027-02-09', '--time', '10:00', '--duration', '30')
+        run_cli_command('add', '--title', 'Wednesday', '--date', '2027-02-11', '--time', '10:00', '--duration', '30')
+        run_cli_command('add', '--title', 'Friday', '--date', '2027-02-13', '--time', '10:00', '--duration', '30')
         
         # Get week agenda
         stdout, stderr, code = run_cli_command('agenda', '--week')
@@ -609,7 +609,7 @@ class TestCLIComplexWorkflows:
         stdout_add, _, code_add = run_cli_command(
             'add',
             '--title', 'Original',
-            '--date', '2026-02-10',
+            '--date', '2027-02-10',
             '--time', '10:00',
             '--duration', '30'
         )
@@ -640,7 +640,7 @@ class TestCLIComplexWorkflows:
             run_cli_command(
                 'add',
                 '--title', f'Event {i}',
-                '--date', '2026-02-10',
+                '--date', '2027-02-10',
                 '--time', f'{9+i}:00',
                 '--duration', '30',
                 '--force'

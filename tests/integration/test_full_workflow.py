@@ -26,16 +26,16 @@ class TestCompleteUserJourneys:
         svc, data_path = integrated_service
         
         # Day 1: Add first event
-        events = svc.add_event("Morning Meeting", "2026-02-10", "09:00", 30)
+        events = svc.add_event("Morning Meeting", "2027-02-10", "09:00", 30)
         meeting_id = events[0].id
         
         # Day 1: Add lunch
-        svc.add_event("Lunch", "2026-02-10", "12:00", 60)
+        svc.add_event("Lunch", "2027-02-10", "12:00", 60)
         
         # Day 2: Add recurring standup
         standups = svc.add_event(
             "Daily Standup",
-            "2026-02-11",
+            "2027-02-11",
             "09:00",
             15,
             repeat="daily",
@@ -48,7 +48,7 @@ class TestCompleteUserJourneys:
         assert "start_time" in changes
         
         # Day 4: Add all-hands meeting
-        svc.add_event("All Hands Meeting", "2026-02-13", "14:00", 60)
+        svc.add_event("All Hands Meeting", "2027-02-13", "14:00", 60)
         
         # Day 5: Search for all meetings
         meetings = svc.search_events("meeting")
@@ -68,29 +68,29 @@ class TestCompleteUserJourneys:
         svc, _ = integrated_service
         
         # Morning routine
-        svc.add_event("Gym", "2026-02-10", "06:00", 60)
-        svc.add_event("Breakfast", "2026-02-10", "07:30", 30)
-        svc.add_event("Commute", "2026-02-10", "08:00", 30)
+        svc.add_event("Gym", "2027-02-10", "06:00", 60)
+        svc.add_event("Breakfast", "2027-02-10", "07:30", 30)
+        svc.add_event("Commute", "2027-02-10", "08:00", 30)
         
         # Work day - back-to-back meetings
-        svc.add_event("Team Standup", "2026-02-10", "09:00", 15)
-        svc.add_event("1-on-1 with Manager", "2026-02-10", "09:30", 30)
-        svc.add_event("Project Review", "2026-02-10", "10:00", 60)
-        svc.add_event("Client Call", "2026-02-10", "11:00", 45)
-        svc.add_event("Lunch Break", "2026-02-10", "12:00", 60)
-        svc.add_event("Design Discussion", "2026-02-10", "13:00", 90)
-        svc.add_event("Code Review", "2026-02-10", "15:00", 45)
-        svc.add_event("Planning Meeting", "2026-02-10", "16:00", 60)
+        svc.add_event("Team Standup", "2027-02-10", "09:00", 15)
+        svc.add_event("1-on-1 with Manager", "2027-02-10", "09:30", 30)
+        svc.add_event("Project Review", "2027-02-10", "10:00", 60)
+        svc.add_event("Client Call", "2027-02-10", "11:00", 45)
+        svc.add_event("Lunch Break", "2027-02-10", "12:00", 60)
+        svc.add_event("Design Discussion", "2027-02-10", "13:00", 90)
+        svc.add_event("Code Review", "2027-02-10", "15:00", 45)
+        svc.add_event("Planning Meeting", "2027-02-10", "16:00", 60)
         
         # Evening
-        svc.add_event("Dinner", "2026-02-10", "18:00", 60)
+        svc.add_event("Dinner", "2027-02-10", "18:00", 60)
         
         # Verify all events created
         events = svc.list_events()
         assert len(events) == 12
         
         # Verify they're all on the same day
-        assert all(e.date == date(2026, 2, 10) for e in events)
+        assert all(e.date == date(2027, 2, 10) for e in events)
         
         # No conflicts (all sequential)
         for i in range(len(events) - 1):
@@ -105,7 +105,7 @@ class TestEdgeCaseScenarios:
         svc, _ = integrated_service
         
         # Event starting at midnight
-        events = svc.add_event("Midnight Task", "2026-02-10", "00:00", 30)
+        events = svc.add_event("Midnight Task", "2027-02-10", "00:00", 30)
         assert events[0].start_time == "00:00"
         
         # Retrieve and verify
@@ -118,13 +118,13 @@ class TestEdgeCaseScenarios:
         
         # Event from 22:00 to 00:00 (2 hours)
         with pytest.raises(InvalidInputError, match="cross midnight"):
-            svc.add_event("Late Night", "2026-02-10", "22:00", 120)
+            svc.add_event("Late Night", "2027-02-10", "22:00", 120)
     
     def test_very_short_event(self, integrated_service):
         """Test 1-minute event"""
         svc, _ = integrated_service
         
-        events = svc.add_event("Quick Check", "2026-02-10", "10:00", 1)
+        events = svc.add_event("Quick Check", "2027-02-10", "10:00", 1)
         assert events[0].duration_min == 1
         
         end_time = events[0].end_dt()
@@ -137,10 +137,10 @@ class TestEdgeCaseScenarios:
         
         # 24 hours starting at 00:00
         with pytest.raises(InvalidInputError, match="cross midnight"):
-            svc.add_event("All Day", "2026-02-10", "00:00", 1440)
+            svc.add_event("All Day", "2027-02-10", "00:00", 1440)
         
         # But 23:59 should work
-        events = svc.add_event("Almost All Day", "2026-02-10", "00:00", 1439)
+        events = svc.add_event("Almost All Day", "2027-02-10", "00:00", 1439)
         assert events[0].duration_min == 1439
     
     def test_many_events_same_time_with_force(self, integrated_service):
@@ -149,7 +149,7 @@ class TestEdgeCaseScenarios:
         
         # Add 10 events at the same time (with force)
         for i in range(10):
-            svc.add_event(f"Meeting {i}", "2026-02-10", "10:00", 60, force=True)
+            svc.add_event(f"Meeting {i}", "2027-02-10", "10:00", 60, force=True)
         
         events = svc.list_events()
         assert len(events) == 10
@@ -167,7 +167,7 @@ class TestEdgeCaseScenarios:
         svc, _ = integrated_service
         
         long_title = "A" * 1000  # 1000 characters
-        events = svc.add_event(long_title, "2026-02-10", "10:00", 60)
+        events = svc.add_event(long_title, "2027-02-10", "10:00", 60)
         
         retrieved = svc.show_event(events[0].id)
         assert retrieved.title == long_title
@@ -180,7 +180,7 @@ class TestEdgeCaseScenarios:
         special_chars = "!@#$%^&*()[]{}|\\;:'\",<.>/?"
         events = svc.add_event(
             title=f"Title {special_chars}",
-            date_str="2026-02-10",
+            date_str="2027-02-10",
             time_str="10:00",
             duration=60,
             description=f"Description {special_chars}",
@@ -198,7 +198,7 @@ class TestEdgeCaseScenarios:
         
         events = svc.add_event(
             title="Meeting 📅 with Team 👥",
-            date_str="2026-02-10",
+            date_str="2027-02-10",
             time_str="10:00",
             duration=60,
             description="讨论项目进度 🚀",
@@ -221,7 +221,7 @@ class TestRecurringEventEdgeCases:
         # Create daily events from Feb 26 to Mar 5 (10 days)
         events = svc.add_event(
             "Daily Task",
-            "2026-02-26",
+            "2027-02-26",
             "10:00",
             30,
             repeat="daily",
@@ -231,19 +231,19 @@ class TestRecurringEventEdgeCases:
         assert len(events) == 8
         
         # Check dates span months
-        assert events[0].date == date(2026, 2, 26)
-        assert events[2].date == date(2026, 2, 28)
-        assert events[3].date == date(2026, 3, 1)
-        assert events[7].date == date(2026, 3, 5)
+        assert events[0].date == date(2027, 2, 26)
+        assert events[2].date == date(2027, 2, 28)
+        assert events[3].date == date(2027, 3, 1)
+        assert events[7].date == date(2027, 3, 5)
     
     def test_recurring_event_spanning_year_boundary(self, integrated_service):
         """Test weekly recurring events that cross year boundaries"""
         svc, _ = integrated_service
         
-        # Create weekly events from Dec 25, 2026 (4 weeks)
+        # Create weekly events from Dec 25, 2027 (4 weeks → into 2028)
         events = svc.add_event(
             "Weekly Review",
-            "2026-12-25",
+            "2027-12-25",
             "10:00",
             60,
             repeat="weekly",
@@ -251,9 +251,9 @@ class TestRecurringEventEdgeCases:
         )
         
         assert len(events) == 4
-        assert events[0].date == date(2026, 12, 25)
-        assert events[1].date == date(2027, 1, 1)  # New year!
-        assert events[3].date == date(2027, 1, 15)
+        assert events[0].date == date(2027, 12, 25)
+        assert events[1].date == date(2028, 1, 1)  # New year!
+        assert events[3].date == date(2028, 1, 15)
     
     def test_many_recurring_events(self, integrated_service):
         """Test creating many recurring events (stress test)"""
@@ -262,7 +262,7 @@ class TestRecurringEventEdgeCases:
         # Create 100 daily events
         events = svc.add_event(
             "Daily Standup",
-            "2026-02-01",
+            "2027-02-01",
             "09:00",
             15,
             repeat="daily",
@@ -272,7 +272,7 @@ class TestRecurringEventEdgeCases:
         assert len(events) == 100
         
         # Verify all persisted
-        all_events = svc.list_events(from_date=date(2026, 2, 1), to_date=date(2026, 5, 31))
+        all_events = svc.list_events(from_date=date(2027, 2, 1), to_date=date(2027, 5, 31))
         assert len(all_events) == 100
         
         # Verify dates are consecutive
@@ -289,10 +289,10 @@ class TestConflictDetectionEdgeCases:
         svc, _ = integrated_service
         
         # First event: 10:00-11:00
-        svc.add_event("Meeting 1", "2026-02-10", "10:00", 60)
+        svc.add_event("Meeting 1", "2027-02-10", "10:00", 60)
         
         # Second event: 11:00-12:00 (starts when first ends)
-        events = svc.add_event("Meeting 2", "2026-02-10", "11:00", 60)
+        events = svc.add_event("Meeting 2", "2027-02-10", "11:00", 60)
         
         # Should succeed (no conflict)
         assert len(events) == 1
@@ -305,33 +305,33 @@ class TestConflictDetectionEdgeCases:
         svc, _ = integrated_service
         
         # First event: 10:00-11:00
-        svc.add_event("Meeting 1", "2026-02-10", "10:00", 60)
+        svc.add_event("Meeting 1", "2027-02-10", "10:00", 60)
         
         # Second event: 10:59-11:59 (1 minute overlap)
         with pytest.raises(ConflictError):
-            svc.add_event("Meeting 2", "2026-02-10", "10:59", 60)
+            svc.add_event("Meeting 2", "2027-02-10", "10:59", 60)
     
     def test_contained_event_conflict(self, integrated_service):
         """Test that smaller event inside larger event conflicts"""
         svc, _ = integrated_service
         
         # Large event: 09:00-12:00
-        svc.add_event("Long Meeting", "2026-02-10", "09:00", 180)
+        svc.add_event("Long Meeting", "2027-02-10", "09:00", 180)
         
         # Small event inside: 10:00-10:30
         with pytest.raises(ConflictError):
-            svc.add_event("Short Meeting", "2026-02-10", "10:00", 30)
+            svc.add_event("Short Meeting", "2027-02-10", "10:00", 30)
     
     def test_recurring_events_with_conflicts(self, integrated_service):
         """Test conflict detection across recurring events"""
         svc, _ = integrated_service
         
         # Create weekly meeting
-        svc.add_event("Weekly Standup", "2026-02-10", "10:00", 30, repeat="weekly", count=4)
+        svc.add_event("Weekly Standup", "2027-02-10", "10:00", 30, repeat="weekly", count=4)
         
         # Try to create daily meeting that conflicts with one occurrence
         with pytest.raises(ConflictError):
-            svc.add_event("Daily Check", "2026-02-10", "10:15", 30, repeat="daily", count=3)
+            svc.add_event("Daily Check", "2027-02-10", "10:15", 30, repeat="daily", count=3)
 
 
 class TestDataIntegrityAndCornerCases:
@@ -342,8 +342,8 @@ class TestDataIntegrityAndCornerCases:
         svc, _ = integrated_service
         
         # Create two events
-        event1 = svc.add_event("Meeting 1", "2026-02-10", "10:00", 60)[0]
-        event2 = svc.add_event("Meeting 2", "2026-02-10", "14:00", 60)[0]
+        event1 = svc.add_event("Meeting 1", "2027-02-10", "10:00", 60)[0]
+        event2 = svc.add_event("Meeting 2", "2027-02-10", "14:00", 60)[0]
         
         # Try to edit event2 to overlap with event1
         with pytest.raises(ConflictError):
@@ -354,7 +354,7 @@ class TestDataIntegrityAndCornerCases:
         svc, _ = integrated_service
         
         # Create event
-        events = svc.add_event("Test Event", "2026-02-10", "10:00", 60)
+        events = svc.add_event("Test Event", "2027-02-10", "10:00", 60)
         event_id = events[0].id
         
         # Delete it
@@ -365,7 +365,7 @@ class TestDataIntegrityAndCornerCases:
             svc.show_event(event_id)
         
         # Create new event - should get different ID
-        new_events = svc.add_event("New Event", "2026-02-10", "10:00", 60)
+        new_events = svc.add_event("New Event", "2027-02-10", "10:00", 60)
         new_id = new_events[0].id
         
         assert new_id != event_id
@@ -379,7 +379,7 @@ class TestDataIntegrityAndCornerCases:
         svc2 = CalendarService(store2)
         
         # Add event via service 1
-        events = svc1.add_event("Event 1", "2026-02-10", "10:00", 60)
+        events = svc1.add_event("Event 1", "2027-02-10", "10:00", 60)
         event_id = events[0].id
         
         # Read via service 2
@@ -387,7 +387,7 @@ class TestDataIntegrityAndCornerCases:
         assert retrieved.title == "Event 1"
         
         # Add event via service 2
-        svc2.add_event("Event 2", "2026-02-11", "10:00", 60)
+        svc2.add_event("Event 2", "2027-02-11", "10:00", 60)
         
         # List via service 1
         all_events = svc1.list_events()
@@ -399,7 +399,7 @@ class TestDataIntegrityAndCornerCases:
         
         events = svc.add_event(
             title="Minimal Event",
-            date_str="2026-02-10",
+            date_str="2027-02-10",
             time_str="10:00",
             duration=60,
             description=None,
@@ -417,7 +417,7 @@ class TestDataIntegrityAndCornerCases:
         # Fields with leading/trailing whitespace
         events = svc.add_event(
             title="  Title with spaces  ",
-            date_str="2026-02-10",
+            date_str="2027-02-10",
             time_str="10:00",
             duration=60,
             description="  Description  ",
@@ -438,9 +438,9 @@ class TestSearchAndFilterEdgeCases:
         """Test that search is case-insensitive"""
         svc, _ = integrated_service
         
-        svc.add_event("IMPORTANT Meeting", "2026-02-10", "10:00", 60)
-        svc.add_event("important task", "2026-02-11", "10:00", 60)
-        svc.add_event("Not Important", "2026-02-12", "10:00", 60)
+        svc.add_event("IMPORTANT Meeting", "2027-02-10", "10:00", 60)
+        svc.add_event("important task", "2027-02-11", "10:00", 60)
+        svc.add_event("Not Important", "2027-02-12", "10:00", 60)
         
         # Search should find all three
         results = svc.search_events("important")
@@ -450,8 +450,8 @@ class TestSearchAndFilterEdgeCases:
         """Test search with special characters in query"""
         svc, _ = integrated_service
         
-        svc.add_event("Team @ Office", "2026-02-10", "10:00", 60)
-        svc.add_event("Meeting @ Home", "2026-02-11", "10:00", 60)
+        svc.add_event("Team @ Office", "2027-02-10", "10:00", 60)
+        svc.add_event("Meeting @ Home", "2027-02-11", "10:00", 60)
         
         results = svc.search_events("@")
         assert len(results) == 2
@@ -460,13 +460,13 @@ class TestSearchAndFilterEdgeCases:
         """Test listing events that span year boundaries"""
         svc, _ = integrated_service
         
-        svc.add_event("Event 2026", "2026-12-31", "10:00", 60)
-        svc.add_event("Event 2027", "2027-01-01", "10:00", 60)
+        svc.add_event("Event 2027", "2027-12-31", "10:00", 60)
+        svc.add_event("Event 2028", "2028-01-01", "10:00", 60)
         
-        # List all
+        # List across the year boundary
         all_events = svc.list_events(
-            from_date=date(2026, 12, 1),
-            to_date=date(2027, 1, 31)
+            from_date=date(2027, 12, 1),
+            to_date=date(2028, 1, 31)
         )
         assert len(all_events) == 2
     
@@ -474,12 +474,12 @@ class TestSearchAndFilterEdgeCases:
         """Test filtering that returns no results"""
         svc, _ = integrated_service
         
-        svc.add_event("Event", "2026-02-10", "10:00", 60)
+        svc.add_event("Event", "2027-02-10", "10:00", 60)
         
         # Filter to different date range
         results = svc.list_events(
-            from_date=date(2026, 3, 1),
-            to_date=date(2026, 3, 31)
+            from_date=date(2027, 3, 1),
+            to_date=date(2027, 3, 31)
         )
         assert len(results) == 0
 
@@ -493,14 +493,14 @@ class TestBulkOperations:
         
         # Add 20 events on same date
         for i in range(20):
-            svc.add_event(f"Event {i}", "2026-02-10", f"{9+i%8}:00", 30, force=True)
+            svc.add_event(f"Event {i}", "2027-02-10", f"{9+i%8}:00", 30, force=True)
         
         # Add some events on different date
-        svc.add_event("Keep 1", "2026-02-11", "10:00", 60)
-        svc.add_event("Keep 2", "2026-02-12", "10:00", 60)
+        svc.add_event("Keep 1", "2027-02-11", "10:00", 60)
+        svc.add_event("Keep 2", "2027-02-12", "10:00", 60)
         
-        # Delete all events on 2026-02-10
-        count = svc.delete_on_date("2026-02-10")
+        # Delete all events on 2027-02-10
+        count = svc.delete_on_date("2027-02-10")
         assert count == 20
         
         # Only 2 events should remain
@@ -524,9 +524,9 @@ class TestTimeZoneAndDateEdgeCases:
         svc, _ = integrated_service
         
         # Different month lengths
-        svc.add_event("End of Jan", "2026-01-31", "10:00", 60)  # 31 days
-        svc.add_event("End of Feb", "2026-02-28", "10:00", 60)  # 28 days
-        svc.add_event("End of Apr", "2026-04-30", "10:00", 60)  # 30 days
+        svc.add_event("End of Jan", "2027-01-31", "10:00", 60)  # 31 days
+        svc.add_event("End of Feb", "2027-02-28", "10:00", 60)  # 28 days
+        svc.add_event("End of Apr", "2027-04-30", "10:00", 60)  # 30 days
         
-        events = svc.list_events(from_date=date(2026, 1, 1), to_date=date(2026, 12, 31))
+        events = svc.list_events(from_date=date(2027, 1, 1), to_date=date(2027, 12, 31))
         assert len(events) == 3

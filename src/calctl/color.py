@@ -1,17 +1,22 @@
-# src/calctl/color.py
+"""Minimal ANSI color helper for TTY-aware CLI output."""
+
+from __future__ import annotations
+
+import os
 import sys
+
+from .config import ENV_FORCE_COLOR, ENV_NO_COLOR
 
 
 class Color:
-    """
-    Minimal ANSI color helper.
-    - enabled: controlled by --no-color
-    - only colorize when output is a TTY (avoid polluting redirected output)
-    """
-    def __init__(self, enabled: bool, *, stream: str = "stdout"):
-        is_tty = sys.stderr.isatty() if stream == "stderr" else sys.stdout.isatty()
+    """Wrap text in ANSI codes when color is enabled and the stream is a TTY."""
 
-        self.enabled = enabled and is_tty
+    def __init__(self, enabled: bool, *, stream: str = "stdout"):
+        target = sys.stderr if stream == "stderr" else sys.stdout
+        is_tty = target.isatty()
+        env_no_color = bool(os.environ.get(ENV_NO_COLOR))
+        env_force = bool(os.environ.get(ENV_FORCE_COLOR))
+        self.enabled = bool(enabled) and not env_no_color and (is_tty or env_force)
 
     def _wrap(self, text: str, code: str) -> str:
         if not self.enabled:

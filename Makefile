@@ -1,7 +1,7 @@
 .PHONY: help install test lint format check-all report docker-build docker-run clean
 
-DOCKER_IMAGE = yourusername/calctl
-VERSION = 0.1.0
+DOCKER_IMAGE = chichizhang/calctl
+VERSION = 0.2.0
 
 # ============================================================================
 # Help

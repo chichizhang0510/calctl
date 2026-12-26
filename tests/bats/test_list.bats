@@ -12,8 +12,8 @@ setup() {
 }
 
 @test "list: shows added events" {
-    calctl add --title "Event 1" --date "2026-02-10" --time "10:00" --duration 30
-    calctl add --title "Event 2" --date "2026-02-11" --time "14:00" --duration 45
+    calctl add --title "Event 1" --date "2027-02-10" --time "10:00" --duration 30
+    calctl add --title "Event 2" --date "2027-02-11" --time "14:00" --duration 45
     
     run calctl list
     
@@ -27,7 +27,7 @@ setup() {
     TODAY=$(date +%Y-%m-%d)
     
     calctl add --title "Today Event" --date "$TODAY" --time "10:00" --duration 30
-    calctl add --title "Future Event" --date "2026-12-31" --time "10:00" --duration 30
+    calctl add --title "Future Event" --date "2027-12-31" --time "10:00" --duration 30
     
     run calctl list --today
     
@@ -36,7 +36,7 @@ setup() {
 }
 
 @test "list: JSON output is valid" {
-    calctl add --title "Test" --date "2026-02-10" --time "10:00" --duration 30
+    calctl add --title "Test" --date "2027-02-10" --time "10:00" --duration 30
     
     run calctl --json list
     

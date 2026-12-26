@@ -1,204 +1,209 @@
-'''
-Event store implementation using JSON files.
-
-This module provides a persistent storage for calendar events using JSON files.
-It handles the serialization and deserialization of event data to and from JSON.
-'''
+"""Event persistence: protocol and atomic JSON file store."""
 
 from __future__ import annotations
 
+import contextlib
 import json
+import os
+import tempfile
 from datetime import date, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol, runtime_checkable
 
+from .config import STORE_SCHEMA_VERSION
 from .errors import InvalidInputError, StorageError
 from .models import Event
 
 
+@runtime_checkable
+class EventStore(Protocol):
+    """Persistence interface used by CalendarService."""
+
+    def list_all(self) -> list[Event]: ...
+
+    def get_by_id(self, event_id: str) -> Event | None: ...
+
+    def add(self, event: Event) -> None: ...
+
+    def add_many(self, events: list[Event]) -> None: ...
+
+    def update(self, event: Event) -> None: ...
+
+    def delete_by_id(self, event_id: str) -> bool: ...
+
+    def delete_by_date(self, date_str: str) -> int: ...
+
+
 class JsonEventStore:
+    """JSON file store with atomic replace writes and schema versioning.
+
+    On-disk shape::
+
+        {
+          "version": 1,
+          "events": [ ... ]
+        }
+
+    Legacy payloads that are a bare list, or a dict without ``version``,
+    are accepted on read and rewritten in the current schema on the next
+    successful write.
+    """
+
     def __init__(self, path: Path):
-        self.path = path
+        self.path = Path(path)
 
     def list_all(self) -> list[Event]:
-        '''
-        List all events in the store.
-
-        Returns:
-            list[Event]: A list of all events in the store.
-        '''
         data = self._load_data()
-        events = [self._event_from_dict(e) for e in data["events"]]
+        events = [self._event_from_dict(item) for item in data["events"]]
         events.sort(key=lambda e: (e.date.isoformat(), e.start_time, e.id))
         return events
 
     def get_by_id(self, event_id: str) -> Event | None:
-        '''
-        Get an event by its id.
-
-        Args:
-            event_id: The id of the event.
-
-        Returns:
-            Event | None: The event or None if not found.
-        '''
-        for e in self._load_data()["events"]:
-            if e["id"] == event_id:
-                return self._event_from_dict(e)
+        for item in self._load_data()["events"]:
+            if item.get("id") == event_id:
+                return self._event_from_dict(item)
         return None
 
-    def add(self, event:Event) -> None:
-        '''
-        Add an event to the store.
-
-        Args:
-            event: The event to add.
-        '''
+    def add(self, event: Event) -> None:
         data = self._load_data()
-        if any(e["id"] == event.id for e in data["events"]):
+        if any(item.get("id") == event.id for item in data["events"]):
             raise StorageError(f"Event with id {event.id} already exists") from None
         data["events"].append(self._event_to_dict(event))
         self._save_data(data)
 
     def add_many(self, events: list[Event]) -> None:
         data = self._load_data()
-        existing_ids = {d.get("id") for d in data["events"]}
+        existing_ids = {item.get("id") for item in data["events"]}
 
-        for e in events:
-            if e.id in existing_ids:
-                raise StorageError(f'Duplicate event id "{e.id}"') from None
-            data["events"].append(self._event_to_dict(e))
-            existing_ids.add(e.id)
+        for event in events:
+            if event.id in existing_ids:
+                raise StorageError(f'Duplicate event id "{event.id}"') from None
+            data["events"].append(self._event_to_dict(event))
+            existing_ids.add(event.id)
 
         self._save_data(data)
 
-    def update(self, event:Event) -> None:
-        '''
-        Update an event in the store.
-
-        Args:
-            event: The event to update.
-        '''
+    def update(self, event: Event) -> None:
         data = self._load_data()
-        for i, e in enumerate(data["events"]):
-            if e["id"] == event.id:
-                data["events"][i] = self._event_to_dict(event)
+        for index, item in enumerate(data["events"]):
+            if item.get("id") == event.id:
+                data["events"][index] = self._event_to_dict(event)
                 self._save_data(data)
                 return
         raise StorageError(f"Event with id {event.id} not found") from None
 
     def delete_by_id(self, event_id: str) -> bool:
-        '''
-        Delete an event by its id.
-
-        Args:
-            event_id: The id of the event.
-
-        Returns:
-            bool: True if the event was deleted, False otherwise.
-        '''
         data = self._load_data()
-        for i, e in enumerate(data["events"]):
-            if e["id"] == event_id:
-                del data["events"][i]
+        for index, item in enumerate(data["events"]):
+            if item.get("id") == event_id:
+                del data["events"][index]
                 self._save_data(data)
                 return True
         return False
 
     def delete_by_date(self, date_str: str) -> int:
-        '''
-        Delete events by date.
-
-        Args:
-            date: The date of the events.
-
-        Returns:
-            int: The number of events deleted.
-        '''
-        try :
+        try:
             target = date.fromisoformat(date_str.strip())
         except ValueError:
             raise InvalidInputError(f"Invalid date format: {date_str}") from None
 
         data = self._load_data()
         before = len(data["events"])
-        data["events"] = [e for e in data["events"] if e["date"] != target.isoformat()]
+        data["events"] = [
+            item for item in data["events"] if item.get("date") != target.isoformat()
+        ]
         deleted = before - len(data["events"])
         if deleted > 0:
             self._save_data(data)
         return deleted
 
+    # ---------- internals ----------
 
-    # ---------- internal helpers ----------
-
-    def _ensure_file(self) -> None:
-        '''
-        Ensure the file exists.
-
-        Returns:
-            None
-        '''
+    def _ensure_parent(self) -> None:
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True)
-            if not self.path.exists():
-                self.path.write_text(json.dumps({"events": []}, indent=2), encoding="utf-8")
-        except Exception as e:
-            raise StorageError(f"Failed to ensure file exists: {e}") from None
+        except OSError as exc:
+            raise StorageError(f"Failed to ensure file exists: {exc}") from None
 
-    def _load_data(self) -> dict[str, list[dict[str, Any]]]:
-        '''
-        Load the data from the file.
+    def _empty_payload(self) -> dict[str, Any]:
+        return {"version": STORE_SCHEMA_VERSION, "events": []}
 
-        Returns:
-            list[dict[str, Any]]: The data from the file.
-        '''
-        self._ensure_file()
+    def _load_data(self) -> dict[str, Any]:
+        self._ensure_parent()
+        if not self.path.exists():
+            return self._empty_payload()
+
         try:
             raw = self.path.read_text(encoding="utf-8")
-            if not raw:
-                return {"events": []}
+            if not raw.strip():
+                return self._empty_payload()
 
-            data = json.loads(raw)
-            if isinstance(data, list):
-                return {"events": data}
-            if isinstance(data, dict) and "events" in data:
-                return data
-            raise StorageError(f"Invalid data format: {data}") from None
-        except json.JSONDecodeError as e:
-            raise StorageError(f"Failed to parse JSON: {e}") from None
-        except OSError as e:
-            raise StorageError(f"Failed to read file: {e}") from None
+            loaded = json.loads(raw)
+            if isinstance(loaded, list):
+                return {"version": STORE_SCHEMA_VERSION, "events": loaded}
+            if isinstance(loaded, dict) and "events" in loaded:
+                if not isinstance(loaded["events"], list):
+                    raise StorageError("Invalid data format: events must be a list")
+                loaded.setdefault("version", STORE_SCHEMA_VERSION)
+                return loaded
+            raise StorageError(f"Invalid data format: {loaded}") from None
+        except json.JSONDecodeError as exc:
+            raise StorageError(f"Failed to parse JSON: {exc}") from None
+        except OSError as exc:
+            raise StorageError(f"Failed to read file: {exc}") from None
 
-    def _save_data(self, data: dict[str, list[dict[str, Any]]]) -> None:
-        '''
-        Save the data to the file.
+    def _save_data(self, data: dict[str, Any]) -> None:
+        """Atomically write *data* via temp file + ``os.replace``.
 
-        Args:
-            data: The data to save.
-        '''
-        self._ensure_file()
-        tmp = self.path.with_suffix(self.path.suffix + ".tmp")
+        Temporary files are removed only on failure. A successful replace
+        already moves the temp path into place, so a post-success unlink
+        must never run (it can race or mask success on some platforms).
+        """
+        self._ensure_parent()
+        payload = {
+            "version": int(data.get("version", STORE_SCHEMA_VERSION)),
+            "events": data["events"],
+        }
+        content = json.dumps(payload, indent=2, ensure_ascii=False) + "\n"
+
+        tmp_path: str | None = None
         try:
-            content = json.dumps(data, indent=2)
-            tmp.write_text(content, encoding="utf-8")
-            tmp.replace(self.path)
-        except OSError as e:
-            raise StorageError(f"Failed to write file: {e}") from None
-        finally:
+            fd, tmp_path = tempfile.mkstemp(
+                prefix=f".{self.path.name}.",
+                suffix=".tmp",
+                dir=str(self.path.parent),
+            )
             try:
-                if tmp.exists():
-                    tmp.unlink()
-            except OSError as e:
-                raise StorageError(f"Failed to delete temporary file: {e}")
+                os.write(fd, content.encode("utf-8"))
+                os.fsync(fd)
+            finally:
+                os.close(fd)
+
+            os.replace(tmp_path, self.path)
+            tmp_path = None  # ownership transferred; do not unlink
+            self._fsync_directory()
+        except OSError as exc:
+            raise StorageError(f"Failed to write file: {exc}") from None
+        finally:
+            if tmp_path is not None:
+                with contextlib.suppress(OSError):
+                    os.unlink(tmp_path)
+
+    def _fsync_directory(self) -> None:
+        """Best-effort directory fsync so the rename itself is durable."""
+        try:
+            dir_fd = os.open(str(self.path.parent), os.O_RDONLY)
+        except OSError:
+            return
+        try:
+            os.fsync(dir_fd)
+        except OSError:
+            pass
+        finally:
+            os.close(dir_fd)
 
     def _event_to_dict(self, event: Event) -> dict[str, Any]:
-        '''
-        Convert an event to a dictionary.
-
-        Args:
-            event: The event to convert.
-        '''
-        return {
+        payload: dict[str, Any] = {
             "id": event.id,
             "title": event.title,
             "description": event.description,
@@ -209,25 +214,38 @@ class JsonEventStore:
             "create_at": event.create_at.isoformat(),
             "update_at": event.update_at.isoformat(),
         }
+        if event.series_id is not None:
+            payload["series_id"] = event.series_id
+        return payload
 
     def _event_from_dict(self, data: dict[str, Any]) -> Event:
-        '''
-        Convert a dictionary to an event.
-
-        Args:
-            data: The dictionary to convert.
-        '''
         try:
+            create_raw = data.get("create_at", data.get("created_at"))
+            update_raw = data.get("update_at", data.get("updated_at"))
+            if create_raw is None or update_raw is None:
+                raise KeyError("create_at/update_at")
+
             return Event(
                 id=str(data["id"]),
                 title=str(data["title"]),
-                description=data["description"],
-                date=date.fromisoformat(data["date"]),
+                description=data.get("description"),
+                date=date.fromisoformat(str(data["date"])),
                 start_time=str(data["start_time"]),
                 duration_min=int(data["duration_min"]),
                 location=data.get("location"),
-                create_at=datetime.fromisoformat(data["create_at"]),
-                update_at=datetime.fromisoformat(data["update_at"]),
+                create_at=datetime.fromisoformat(str(create_raw)),
+                update_at=datetime.fromisoformat(str(update_raw)),
+                series_id=(
+                    str(data["series_id"]) if data.get("series_id") is not None else None
+                ),
             )
-        except KeyError as e:
-            raise StorageError(f"Missing required field: {e}") from None
+        except KeyError as exc:
+            raise StorageError(f"Missing required field: {exc}") from None
+        except (TypeError, ValueError) as exc:
+            raise StorageError(f"Invalid event record: {exc}") from None
+
+    # Back-compat name used by older unit tests
+    def _ensure_file(self) -> None:
+        self._ensure_parent()
+        if not self.path.exists():
+            self._save_data(self._empty_payload())

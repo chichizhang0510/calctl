@@ -18,7 +18,7 @@ teardown() {
 @test "add: creates event with required fields" {
     run calctl add \
         --title "Team Meeting" \
-        --date "2026-02-10" \
+        --date "2027-02-10" \
         --time "14:00" \
         --duration 60
     
@@ -30,7 +30,7 @@ teardown() {
 @test "add: creates event with all optional fields" {
     run calctl add \
         --title "Client Call" \
-        --date "2026-02-10" \
+        --date "2027-02-10" \
         --time "10:00" \
         --duration 45 \
         --description "Quarterly review" \
@@ -42,7 +42,7 @@ teardown() {
 @test "add: JSON output returns valid JSON" {
     run calctl --json add \
         --title "Test" \
-        --date "2026-02-10" \
+        --date "2027-02-10" \
         --time "10:00" \
         --duration 30
     
@@ -60,7 +60,7 @@ teardown() {
 @test "add: empty title returns exit code 2" {
     run calctl add \
         --title "" \
-        --date "2026-02-10" \
+        --date "2027-02-10" \
         --time "10:00" \
         --duration 30
     
@@ -82,7 +82,7 @@ teardown() {
 @test "add: invalid time format returns exit code 2" {
     run calctl add \
         --title "Test" \
-        --date "2026-02-10" \
+        --date "2027-02-10" \
         --time "2:30pm" \
         --duration 30
     
@@ -93,7 +93,7 @@ teardown() {
 @test "add: negative duration returns exit code 2" {
     run calctl add \
         --title "Test" \
-        --date "2026-02-10" \
+        --date "2027-02-10" \
         --time "10:00" \
         --duration -30
     
@@ -103,7 +103,7 @@ teardown() {
 @test "add: event crossing midnight returns exit code 2" {
     run calctl add \
         --title "Late Night" \
-        --date "2026-02-10" \
+        --date "2027-02-10" \
         --time "23:30" \
         --duration 120
     
@@ -118,7 +118,7 @@ teardown() {
 @test "add: daily recurring events" {
     run calctl add \
         --title "Standup" \
-        --date "2026-02-10" \
+        --date "2027-02-10" \
         --time "09:00" \
         --duration 15 \
         --repeat daily \
@@ -131,7 +131,7 @@ teardown() {
 @test "add: weekly recurring events" {
     run calctl add \
         --title "Team Meeting" \
-        --date "2026-02-10" \
+        --date "2027-02-10" \
         --time "14:00" \
         --duration 60 \
         --repeat weekly \

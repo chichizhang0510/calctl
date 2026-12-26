@@ -1,299 +1,220 @@
 # calctl
 
-A command-line calendar management tool.
+A local command-line calendar manager for people who live in the terminal.
+
 [![CI Status](https://github.com/chichizhang0510/calctl/workflows/Main%20Branch%20CI/badge.svg)](https://github.com/chichizhang0510/calctl/actions)
 [![Coverage](https://codecov.io/gh/chichizhang0510/calctl/branch/main/graph/badge.svg)](https://codecov.io/gh/chichizhang0510/calctl)
 [![Docker](https://img.shields.io/docker/v/chichizhang/calctl)](https://hub.docker.com/r/chichizhang/calctl)
 
-This project demonstrates:
-- CLI design best practices
-- Conflict detection
-- Automated testing
-- Docker-based distribution
-- CI/CD with GitHub Actions
+`calctl` stores events in a single JSON file, detects scheduling conflicts, expands daily/weekly series, and speaks both human tables and machine JSON. Zero runtime dependencies. Python 3.10+.
 
+For a full architectural critique and elevation notes, see [`ARCHITECTURE_AUDIT.md`](./ARCHITECTURE_AUDIT.md).
 
+---
 
-## Features
-
-- Add, edit, delete, and search events
-- Conflict detection with optional `--force`
-- Daily and weekly agenda views
-- Recurring events (daily / weekly)
-- JSON output support
-- File-based persistence
-
-
-
-
-## Installation (Local)
-
-### Prerequisites
-- Python 3.10+
-- pip
-
-### Install
+## Install
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate
 pip install .
-```
-
-### Verify:
-```bash
 calctl --version
-calctl --help
 ```
 
+Editable / developer install:
 
-## Usage (CLI)
-
-### Quick Start
-Here's a complete workflow to get you started:
-
-#### 1.Add your first event
 ```bash
-calctl add --title "Lunch with Alice" --date 2026-02-15 --time 12:00 --duration 60
-
-# Output: Event evt-abc123 created successfully
+pip install -e ".[dev]"
 ```
 
+---
 
-#### 2. See what you have
+## Quick start
+
 ```bash
+calctl add --title "Lunch with Alice" --date 2027-02-15 --time 12:00 --duration 60
 calctl list
-
-# Output: 
-# ID           Date         Time     Duration   Title
-# ----------------------------------------------------------------------
-# evt-abc123   2026-02-15   12:00    60 min     Lunch with Alice
-```
-
-
-#### 3. Add another event (this will detect conflict!)
-```bash
-calctl add --title "Dentist" --date 2026-02-15 --time 12:30 --duration 30
-
-# Output: Error: Conflict detected with evt-abc123 (Lunch with Alice)
-#         Use --force to override
-```
-
-#### 4. Check today's schedule
-```bash
-calctl list --today
-```
-
-#### 5. View this week's agenda
-```bash
 calctl agenda --week
+calctl search "alice"
+calctl show evt-........
+calctl delete evt-........ --force
 ```
 
-#### 6. Edit an event
+Conflict example:
+
 ```bash
-calctl edit evt-abc123 --title "Lunch with Alice & Bob" --duration 90
+calctl add --title "Dentist" --date 2027-02-15 --time 12:30 --duration 30
+# Error: Event conflicts with existing events: ...
+# Use --force to schedule anyway.
+
+calctl add --title "Dentist" --date 2027-02-15 --time 12:30 --duration 30 --force
 ```
 
-#### 7. Delete when done
-```bash
-calctl delete evt-abc123
+---
+
+## Architecture
+
+```
+CLI (argparse)  →  CalendarService  →  EventStore (JSON)
+       ↓                  ↓
+  formatting.py     conflict / recurrence / timeutil
 ```
 
-### Add an event
+| Layer | Responsibility |
+|---|---|
+| `cli.py` | Parsing, confirmations, exit codes |
+| `formatting.py` | Tables, agenda, public JSON |
+| `service.py` | Validation, CRUD, conflict policy |
+| `store.py` | Atomic JSON persistence + schema version |
+| `models.py` | Immutable `Event` |
+| `conflict.py` / `recurrence.py` / `timeutil.py` | Pure domain helpers |
+| `config.py` | Paths, env overrides, limits |
+
+**Design choices worth knowing:**
+
+- Intervals are half-open `[start, end)` — back-to-back events do not conflict.
+- Events must finish on the same local calendar day.
+- Times are naive local clock values (no timezone DB).
+- Recurring occurrences share a `series_id` and are capped at 366.
+- Public JSON uses `created_at` / `updated_at`; the on-disk file keeps compatible field names and a `version` field.
+
+---
+
+## Commands
+
+### Add
+
 ```bash
-# Basic event
-calctl add --title "Team Meeting" --date 2026-02-10 --time 14:00 --duration 60
+calctl add --title "Team Meeting" --date 2027-02-10 --time 14:00 --duration 60 \
+  --description "Q1 Planning" --location "Room A"
 
-
-# With full details
-calctl add --title "Team Meeting" \
-  --date 2026-02-10 \
-  --time 14:00 \
-  --duration 60 \
-  --description "Q1 Planning" \
-  --location "Conference Room A"
-
-# Recurring events**
-calctl add --title "Daily Standup" --date 2026-02-10 --time 09:00 --duration 15 \
+calctl add --title "Standup" --date 2027-02-10 --time 09:00 --duration 15 \
   --repeat daily --count 5
 
-calctl add --title "Weekly Review" --date 2026-02-10 --time 16:00 --duration 30 \
+calctl add --title "Weekly Review" --date 2027-02-10 --time 16:00 --duration 30 \
   --repeat weekly --count 4
-
-# Force add (skip conflict detection)
-calctl add --title "Emergency Meeting" --date 2026-02-10 --time 14:30 --duration 30 --force
 ```
 
-### Edit an event
+### List / show / agenda / search
+
 ```bash
-# Edit specific fields
-calctl edit evt-abc123 --title "Updated Title"
-calctl edit evt-abc123 --time 15:00 --duration 90
-
-# Edit multiple fields at once
-calctl edit evt-abc123 \
-  --title "New Title" \
-  --description "New description" \
-  --location "New location"
-```
-
-### Delete events
-```bash
-# Delete single event
-calctl delete evt-abc123
-
-# Preview deletion (dry-run)
-calctl delete evt-abc123 --dry-run
-
-# Delete all events on a specific date
-calctl delete --date 2026-02-15
-
-# Skip confirmation
-calctl delete evt-abc123 --force
-```
-
-### Viewing Events
-List events
-```bash
-# List all events
-calctl list
-
-# Filter by time period
+calctl list                 # upcoming (from today)
 calctl list --today
-calctl list --week
+calctl list --week           # Sunday–Saturday
+calctl list --all            # include past events
+calctl list --from 2027-02-01 --to 2027-02-28
 
-# Custom date range
-calctl list --from 2026-02-10 --to 2026-02-20
-```
-
-Show event details
-```bash
-# Display full details of a specific event
-calctl show evt-abc123
-```
-
-Agenda view
-```bash
-# Today's agenda (default)
-calctl agenda
-
-# This week's agenda
+calctl show evt-8a2f
+calctl agenda               # today
 calctl agenda --week
-
-# Specific date
-calctl agenda --date 2026-02-15
-```
-
-
-### Search
-Search events by keyword:
-```bash
-# Search in title and description
+calctl agenda --date 2027-02-15
 calctl search "meeting"
-
-# Search only in titles
 calctl search "standup" --title
 ```
 
-### Global Options
-These options work with any command:
-```bash
-# JSON output (useful for scripting)
-calctl --json list 
-calctl --json show evt-abc123 
+### Edit / delete
 
-# Disable colored output
+```bash
+calctl edit evt-8a2f --title "Updated" --duration 90
+calctl edit evt-8a2f --time 10:30 --force          # allow overlap
+
+calctl delete evt-8a2f --dry-run
+calctl delete evt-8a2f --force
+calctl delete --date 2027-02-15 --force
+```
+
+### Global flags
+
+```bash
+calctl --json list
 calctl --no-color list
-
-# Show version
+calctl --data-path ./tmp/events.json list
 calctl --version
-
-# Show help
-calctl --help
-calctl add --help  # Command-specific help
 ```
 
+Environment overrides:
 
-## Exit Codes
+| Variable | Effect |
+|---|---|
+| `CALCTL_DATA_DIR` | Directory for the store (default `~/.calctl`) |
+| `CALCTL_DATA_PATH` | Exact path to the JSON file |
+| `NO_COLOR` | Disable ANSI color |
+| `FORCE_COLOR` | Force ANSI color even when not a TTY |
 
-calctl uses specific exit codes to indicate different types of failures, making it easy to handle errors in scripts:
+---
 
-| Code | Meaning | Example |
-|------|---------|---------|
-| `0` | Success | Command completed successfully |
-| `1` | General error | Storage I/O failure, unexpected error |
-| `2` | Invalid input | Missing required arguments, invalid date format |
-| `3` | Not found | Event ID doesn't exist |
-| `4` | Conflict detected | Time slot already occupied (without `--force`) |
-| `130` | User cancelled | Ctrl+C pressed during execution |
+## Exit codes
 
+| Code | Meaning |
+|---|---|
+| `0` | Success |
+| `1` | General / storage error, or delete aborted |
+| `2` | Invalid input |
+| `3` | Not found |
+| `4` | Scheduling conflict |
+| `130` | Interrupted (`Ctrl+C`) |
 
+---
 
-## Data Storage
-Events are stored locally in:
-```bash
-~/.calctl/events.json
+## Data file
+
+Default location: `~/.calctl/events.json`
+
+```json
+{
+  "version": 1,
+  "events": [
+    {
+      "id": "evt-8a2f1c0b",
+      "title": "Lunch with Alice",
+      "description": null,
+      "date": "2027-02-15",
+      "start_time": "12:00",
+      "duration_min": 60,
+      "location": null,
+      "create_at": "2027-01-01T10:00:00",
+      "update_at": "2027-01-01T10:00:00"
+    }
+  ]
+}
 ```
-The directory and file are created automatically on first use.
 
+Writes are atomic (`mkstemp` → `fsync` → `os.replace`). Legacy bare-list files still load and are upgraded on the next write.
 
+---
 
+## Docker
 
-## Docker Usage
-
-### Build image
 ```bash
 docker build -t calctl .
-```
-
-### Run with persistent storage
-```bash
 docker volume create calctl-data
-
-docker run --rm -v calctl-data:/home/calctl/.calctl \
-  username/calctl list
+docker run --rm -v calctl-data:/home/calctl/.calctl chichizhang/calctl list
 ```
-You can also mount a local directory:
+
+---
+
+## Development
+
 ```bash
-docker run --rm -v $(pwd)/data:/home/calctl/.calctl \
-  username/calctl list
+pip install -e ".[dev]"
+make test          # pytest + coverage (≥70%)
+make lint          # ruff, mypy, bandit
+make check-all     # lint + test + docs
+make test-bats     # optional shell tests (requires bats)
 ```
 
+CI (GitHub Actions):
 
+- **PR Check** — lint, tests (≥70% coverage), docs
+- **Main Branch CI** — lint, full tests (≥80% coverage), package build, docs deploy
+- **Release** — SemVer tags build the Python package and push the Docker image
 
-## Development & Testing
-
-Run tests and coverage:
-```bash
-pytest
-coverage run -m pytest
-coverage report
-```
-
-Build documentation:
-```bash
-mkdocs build
-```
-
-
-## CI/CD
-The project uses GitHub Actions:
-- PR workflow: lint, tests, coverage, docs build
-- Main workflow: full validation and build artifacts
-- Release workflow: triggered on SemVer tags, builds and publishes Docker image
-
-
-
-## Author
-
-ChiChi Zhang 
-
-GitHub: https://github.com/chichizhang  
-Docker Hub: https://hub.docker.com/r/chichizhang/calctl
-
-
-
+---
 
 ## License
 
-MIT License
+MIT — see [`LICENSE`](./LICENSE).
+
+## Author
+
+ChiChi Zhang · [GitHub](https://github.com/chichizhang) · [Docker Hub](https://hub.docker.com/r/chichizhang/calctl)
