@@ -5,7 +5,7 @@ setup() {
 }
 
 @test "edit: updates event title" {
-    EVENT_ID=$(calctl --json add --title "Original" --date "2026-02-10" --time "10:00" --duration 30 | python3 -c "import sys, json; print(json.load(sys.stdin)[0]['id'])")
+    EVENT_ID=$(calctl --json add --title "Original" --date "2027-02-10" --time "10:00" --duration 30 | python3 -c "import sys, json; print(json.load(sys.stdin)[0]['id'])")
     
     run calctl edit "$EVENT_ID" --title "Updated"
     
@@ -14,7 +14,7 @@ setup() {
 }
 
 @test "edit: updates multiple fields" {
-    EVENT_ID=$(calctl --json add --title "Test" --date "2026-02-10" --time "10:00" --duration 30 | python3 -c "import sys, json; print(json.load(sys.stdin)[0]['id'])")
+    EVENT_ID=$(calctl --json add --title "Test" --date "2027-02-10" --time "10:00" --duration 30 | python3 -c "import sys, json; print(json.load(sys.stdin)[0]['id'])")
     
     run calctl edit "$EVENT_ID" --title "New Title" --duration 60 --location "Office"
     
@@ -22,7 +22,7 @@ setup() {
 }
 
 @test "edit: with no fields returns error" {
-    EVENT_ID=$(calctl --json add --title "Test" --date "2026-02-10" --time "10:00" --duration 30 | python3 -c "import sys, json; print(json.load(sys.stdin)[0]['id'])")
+    EVENT_ID=$(calctl --json add --title "Test" --date "2027-02-10" --time "10:00" --duration 30 | python3 -c "import sys, json; print(json.load(sys.stdin)[0]['id'])")
     
     run calctl edit "$EVENT_ID"
     

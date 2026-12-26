@@ -1,203 +1,219 @@
-'''
-CLI for calctl
+"""Command-line interface for calctl.
 
-This module provides the command-line interface for the calctl application.
-It handles command parsing, argument validation, and service invocation.
-Special error handling is included for CLI-specific errors.
-'''
+Responsibilities here are limited to argument parsing, output routing,
+and mapping domain errors to process exit codes. Domain logic lives in
+``CalendarService``; rendering lives in ``formatting``.
+"""
+
+from __future__ import annotations
 
 import argparse
 import json
 import sys
+from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
-from typing import Any
 
 from .color import Color
+from .config import APP_NAME, APP_VERSION, default_data_path
 from .errors import CalctlError
-from .models import Event
+from .formatting import (
+    event_to_dict,
+    events_to_json,
+    format_day_agenda,
+    format_event_detail,
+    format_event_table,
+    format_search_table,
+    format_week_agenda,
+)
 from .service import CalendarService
 from .store import JsonEventStore
 
+# Re-export for callers / tests that historically imported from this module.
+__all__ = ["build_parser", "default_data_path", "main"]
 
-def default_data_path() -> Path:
-    '''
-    Return the default data path for the event store.
-
-    Returns:
-        Path: The default data path for the event store.
-    '''
-    return Path.home() / ".calctl" / "events.json"
 
 def build_parser() -> argparse.ArgumentParser:
-    '''
-    Build the argument parser for the command-line interface.
-
-    Returns:
-        argparse.ArgumentParser: The argument parser for the command-line interface.
-    '''
+    """Build the top-level argument parser and all subcommands."""
     examples = """Examples:
-    calctl add --title "Meeting" --date 2024-03-15 --time 14:00 --duration 60
-    calctl add --title "Standup" --date 2024-03-15 --time 10:00 --duration 30 --repeat weekly --count 4
-    calctl list --today
-    calctl agenda --week
-    calctl search "meeting"
-    calctl delete evt-8a2f --dry-run
-    """
+  calctl add --title "Meeting" --date 2026-03-15 --time 14:00 --duration 60
+  calctl add --title "Standup" --date 2026-03-15 --time 10:00 --duration 30 \\
+      --repeat weekly --count 4
+  calctl list --today
+  calctl agenda --week
+  calctl search "meeting"
+  calctl delete evt-8a2f --dry-run
+  calctl --json list --from 2026-03-01 --to 2026-03-31
+"""
 
-    p = argparse.ArgumentParser(
-        prog="calctl",
-        description="calctl - A command-line calendar manager",
+    parser = argparse.ArgumentParser(
+        prog=APP_NAME,
+        description=(
+            "calctl — a local command-line calendar manager.\n"
+            "Create, list, search, and edit events with conflict detection,\n"
+            "recurring series, agenda views, and JSON output for scripting."
+        ),
         epilog=examples,
-        formatter_class=argparse.RawTextHelpFormatter,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    p.add_argument("-v", "--version", action="version", version="calctl 0.1.0")
-    p.add_argument("--no-color", action="store_true", help="Disable colored output")
+    parser.add_argument(
+        "-v",
+        "--version",
+        action="version",
+        version=f"{APP_NAME} {APP_VERSION}",
+    )
+    parser.add_argument(
+        "--no-color",
+        action="store_true",
+        help="Disable colored output (also respects NO_COLOR)",
+    )
+    parser.add_argument(
+        "--data-path",
+        type=Path,
+        default=None,
+        help="Override path to the events JSON store",
+    )
 
-    fmt = p.add_mutually_exclusive_group()
-    fmt.add_argument("--json", action="store_true", help="Output in JSON format")
-    fmt.add_argument("--plain", action="store_true", help="Output in plain text (default)")
+    fmt = parser.add_mutually_exclusive_group()
+    fmt.add_argument("--json", action="store_true", help="Emit machine-readable JSON")
+    fmt.add_argument(
+        "--plain",
+        action="store_true",
+        help="Emit plain text (default for human use)",
+    )
 
-    sub = p.add_subparsers(dest="cmd")
+    sub = parser.add_subparsers(dest="cmd", metavar="COMMAND")
 
-    add = sub.add_parser("add", help="Add a new event")
-    add.add_argument("--title", required=True)
-    add.add_argument("--date", required=True)
-    add.add_argument("--time", required=True)
-    add.add_argument("--duration", required=True, type=int)
-    add.add_argument("--description")
-    add.add_argument("--location")
-    add.add_argument("--force", action="store_true", help="Skip conflict checks")
-    add.add_argument("--repeat", choices=["daily", "weekly"], help="Create recurring events")
-    add.add_argument("--count", type=int, default=1, help="Number of occurrences (used with --repeat)")
+    add = sub.add_parser("add", help="Add a new event (or recurring series)")
+    add.add_argument("--title", required=True, help="Event title")
+    add.add_argument("--date", required=True, help="Event date (YYYY-MM-DD)")
+    add.add_argument("--time", required=True, help="Start time (HH:MM, 24-hour)")
+    add.add_argument(
+        "--duration",
+        required=True,
+        type=int,
+        help="Duration in minutes (must finish the same day)",
+    )
+    add.add_argument("--description", help="Optional description")
+    add.add_argument("--location", help="Optional location")
+    add.add_argument(
+        "--force",
+        action="store_true",
+        help="Skip conflict checks (including within a recurring series)",
+    )
+    add.add_argument(
+        "--repeat",
+        choices=["daily", "weekly"],
+        help="Create a recurring series",
+    )
+    add.add_argument(
+        "--count",
+        type=int,
+        default=1,
+        help="Number of occurrences when --repeat is set (default: 1, max: 366)",
+    )
 
+    listp = sub.add_parser("list", help="List events (default: upcoming from today)")
+    window = listp.add_mutually_exclusive_group()
+    window.add_argument("--today", action="store_true", help="Only today's events")
+    window.add_argument(
+        "--week",
+        action="store_true",
+        help="Events in the current week (Sunday–Saturday)",
+    )
+    window.add_argument(
+        "--all",
+        dest="all_events",
+        action="store_true",
+        help="List every stored event, including past ones",
+    )
+    window.add_argument(
+        "--from",
+        dest="from_date",
+        metavar="DATE",
+        help="Range start (YYYY-MM-DD); use with optional --to",
+    )
+    listp.add_argument(
+        "--to",
+        dest="to_date",
+        metavar="DATE",
+        help="Range end (YYYY-MM-DD); requires --from",
+    )
 
-    listp = sub.add_parser("list", help="List events")
-    # mutually exclusive: --today vs --week vs --from/--to（range）
-    g = listp.add_mutually_exclusive_group()
-    g.add_argument("--today", action="store_true", help="List today's events")
-    g.add_argument("--week", action="store_true", help="List events this week (Sun-Sat)")
-    listp.add_argument("--from", dest="from_date", help="Start date (YYYY-MM-DD)")
-    listp.add_argument("--to", dest="to_date", help="End date (YYYY-MM-DD)")
-
-    show = sub.add_parser("show", help="Show event details")
-    show.add_argument("id")
+    show = sub.add_parser("show", help="Show event details and conflicts")
+    show.add_argument("id", help="Event id (e.g. evt-8a2f)")
 
     deletep = sub.add_parser("delete", help="Delete event(s)")
     target = deletep.add_mutually_exclusive_group(required=True)
-    target.add_argument("id", nargs="?", help="Event id to delete (e.g., evt-8a2f)")
-    target.add_argument("--date", dest="date", help="Delete all events on date (YYYY-MM-DD)")
-    deletep.add_argument("--force", action="store_true", help="Skip confirmation")
-    deletep.add_argument("--dry-run", action="store_true", help="Show what would be deleted")
+    target.add_argument("id", nargs="?", help="Event id to delete")
+    target.add_argument(
+        "--date",
+        dest="date",
+        help="Delete every event on this date (YYYY-MM-DD)",
+    )
+    deletep.add_argument(
+        "--force",
+        action="store_true",
+        help="Skip interactive confirmation",
+    )
+    deletep.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Show what would be deleted without writing",
+    )
 
     editp = sub.add_parser("edit", help="Edit an existing event")
-    editp.add_argument("id", help="Event id (e.g., evt-8a2f)")
-    editp.add_argument("--title")
-    editp.add_argument("--description")
-    editp.add_argument("--date")
-    editp.add_argument("--time")
-    editp.add_argument("--duration", type=int)
-    editp.add_argument("--location")
+    editp.add_argument("id", help="Event id (e.g. evt-8a2f)")
+    editp.add_argument("--title", help="New title")
+    editp.add_argument("--description", help="New description (empty clears)")
+    editp.add_argument("--date", help="New date (YYYY-MM-DD)")
+    editp.add_argument("--time", help="New start time (HH:MM)")
+    editp.add_argument("--duration", type=int, help="New duration in minutes")
+    editp.add_argument("--location", help="New location (empty clears)")
+    editp.add_argument(
+        "--force",
+        action="store_true",
+        help="Allow the edit even when it conflicts with another event",
+    )
 
-    searchp = sub.add_parser("search", help="Search events by title/description/etc.")
-    searchp.add_argument("query", help="Search phrase (case-insensitive, partial match)")
-    searchp.add_argument("--title", action="store_true", help="Search only in titles")
+    searchp = sub.add_parser("search", help="Search events by keyword")
+    searchp.add_argument("query", help="Case-insensitive partial match")
+    searchp.add_argument(
+        "--title",
+        action="store_true",
+        help="Search titles only",
+    )
 
-    agp = sub.add_parser("agenda", help="Show agenda view (today, week, or a specific date)")
+    agp = sub.add_parser("agenda", help="Agenda view for a day or week")
     mx = agp.add_mutually_exclusive_group()
-    mx.add_argument("--week", action="store_true", help="Show this week's agenda (Sun-Sat)")
-    mx.add_argument("--date", help="Show agenda for a specific date (YYYY-MM-DD)")
+    mx.add_argument(
+        "--week",
+        action="store_true",
+        help="Show this week's agenda (Sunday–Saturday)",
+    )
+    mx.add_argument(
+        "--date",
+        help="Show agenda for a specific date (YYYY-MM-DD)",
+    )
 
-    return p
+    return parser
 
-def event_to_dict(e: Event) -> dict[str, Any]:
-    return {
-        "id": e.id,
-        "title": e.title,
-        "description": e.description,
-        "date": e.date.isoformat(),
-        "start_time": e.start_time,
-        "duration_min": e.duration_min,
-        "location": e.location,
-        "created_at": e.create_at.isoformat(),
-        "updated_at": e.update_at.isoformat(),
-    }
 
-def events_to_json(events: list[Event]) -> str:
-    return json.dumps([event_to_dict(e) for e in events], indent=2, ensure_ascii=False)
+def _confirm(prompt: str) -> bool:
+    answer = input(prompt).strip().lower()
+    return answer in {"y", "yes"}
 
-def _format_search_table(events: list[Event]) -> str:
-    # required columns: id / date / time / duration / title
-    rows = []
-    for e in events:
-        rows.append([
-            e.id,
-            e.date.isoformat(),
-            e.start_time,
-            str(e.duration_min),
-            e.title,
-        ])
 
-    headers = ["ID", "Date", "Time", "Duration", "Title"]
-    widths = [len(h) for h in headers]
-    for r in rows:
-        for i, cell in enumerate(r):
-            widths[i] = max(widths[i], len(cell))
+def _resolve_store_path(args: argparse.Namespace) -> Path:
+    if getattr(args, "data_path", None) is not None:
+        return Path(args.data_path).expanduser()
+    return default_data_path()
 
-    def fmt_row(r: list[str]) -> str:
-        return "  ".join(r[i].ljust(widths[i]) for i in range(len(r)))
 
-    out = []
-    out.append(fmt_row(headers))
-    out.append("  ".join("-" * w for w in widths))
-    for r in rows:
-        out.append(fmt_row(r))
-    return "\n".join(out)
-
-def _format_day_agenda(d: date, events: list[Event]) -> str:
-    out = []
-    out.append(f"{d.isoformat()} - Agenda")
-    out.append(f"Total: {len(events)} event(s)")
-    out.append("-" * 60)
-    if not events:
-        out.append("Free")
-        return "\n".join(out)
-
-    for e in events:
-        out.append(f'{e.start_time} -> {e.end_dt().strftime("%H:%M")}  {e.title}')
-    return "\n".join(out)
-
-def _format_week_agenda(week: dict[date, list[Event]]) -> str:
-    dates = sorted(week.keys())
-    week_start = dates[0]
-    week_end = dates[-1]
-    out = []
-    out.append(f"Week Agenda ({week_start.isoformat()} ~ {week_end.isoformat()})")
-    out.append("=" * 60)
-
-    total = sum(len(v) for v in week.values())
-    out.append(f"Total: {total} event(s)\n")
-
-    for d in dates:
-        evs = week[d]
-        out.append(f"{d.isoformat()} ({len(evs)} event(s))")
-        if not evs:
-            out.append("  Free")
-        else:
-            for e in evs:
-                out.append(f'  {e.start_time}->{e.end_dt().strftime("%H:%M")}  {e.title}')
-        out.append("")  # blank line
-    return "\n".join(out)
-
-def main() -> None:
-    '''
-    Main function for the command-line interface.
-
-    Returns:
-        None
-    '''
+def main(argv: Sequence[str] | None = None) -> None:
+    """CLI entrypoint. Raises ``SystemExit`` with a stable exit code."""
     parser = build_parser()
-    args = parser.parse_args()
+    args = parser.parse_args(list(argv) if argv is not None else None)
 
     use_color = not args.no_color
     c_out = Color(use_color, stream="stdout")
@@ -207,171 +223,121 @@ def main() -> None:
         parser.print_help()
         raise SystemExit(0)
 
-    store = JsonEventStore(default_data_path())
+    # --to without --from is invalid when not using today/week
+    if args.cmd == "list" and args.to_date and not args.from_date and not (
+        args.today or args.week
+    ):
+        print(
+            c_err.red("Error: --to requires --from"),
+            file=sys.stderr,
+        )
+        raise SystemExit(2)
+
+    store = JsonEventStore(_resolve_store_path(args))
     svc = CalendarService(store)
 
     try:
         if args.cmd == "add":
             created = svc.add_event(
-                args.title, args.date, args.time, args.duration,
-                args.description, args.location,
+                args.title,
+                args.date,
+                args.time,
+                args.duration,
+                args.description,
+                args.location,
                 force=args.force,
                 repeat=args.repeat,
                 count=args.count,
             )
-
             if args.json:
-                print(json.dumps([event_to_dict(e) for e in created], indent=2, ensure_ascii=False))
+                print(
+                    json.dumps(
+                        [event_to_dict(event) for event in created],
+                        indent=2,
+                        ensure_ascii=False,
+                    )
+                )
+            elif len(created) == 1:
+                print(c_out.green(f"Event {created[0].id} created successfully"))
             else:
-                if len(created) == 1:
-                    print(c_out.green(f"Event {created[0].id} created successfully"))
-                else:
-                    print(c_out.green(f"Recurring events created ({len(created)} occurrences):"))
-                    for e in created:
-                        print(f"- {e.id} {e.date.isoformat()} {e.start_time}-{e.end_dt().strftime('%H:%M')} {e.title}")
+                print(
+                    c_out.green(
+                        f"Recurring events created ({len(created)} occurrences):"
+                    )
+                )
+                for event in created:
+                    print(
+                        f"- {event.id} {event.date.isoformat()} "
+                        f"{event.start_time}-{event.end_dt().strftime('%H:%M')} "
+                        f"{event.title}"
+                    )
+
         elif args.cmd == "list":
-            from_d = svc.parse_date(args.from_date) if getattr(args, "from_date", None) else None
-            to_d = svc.parse_date(args.to_date) if getattr(args, "to_date", None) else None
-            if getattr(args, "today", False):
+            if args.today:
                 events = svc.list_events(today_only=True)
-            elif getattr(args, "week", False):
+            elif args.week:
                 events = svc.list_events(week=True)
+            elif getattr(args, "all_events", False):
+                events = svc.list_events(all_events=True)
             elif args.from_date or args.to_date:
                 from_d = svc.parse_date(args.from_date) if args.from_date else None
                 to_d = svc.parse_date(args.to_date) if args.to_date else None
                 events = svc.list_events(from_date=from_d, to_date=to_d)
-
             else:
-                from_d = date.today()
-                events = svc.list_events(from_date=from_d, to_date=None)
+                events = svc.list_events(from_date=date.today(), to_date=None)
 
             if args.json:
                 print(events_to_json(events))
+            elif not events:
+                print(c_out.yellow("No events found."))
             else:
-                if not events:
-                    print(c_out.yellow("No events found."))
-                else:
-                    # 打印表头
-                    print(f"{'ID':<12} {'Date':<12} {'Time':<8} {'Duration':<10} {'Title'}")
-                    print("-" * 70)
-                    # 打印事件
-                    for e in events:
-                        duration_str = f"{e.duration_min} min"
-                        print(f"{e.id:<12} {e.date.isoformat():<12} {e.start_time:<8} {duration_str:<10} {e.title}")
-        elif args.cmd == "show":
-            e, conflicts = svc.show_event_with_conflicts(args.id)
-            if args.json:
-                obj = {
-                    "event": event_to_dict(e),
-                    "conflicts": [event_to_dict(c) for c in conflicts],
-                }
-                print(json.dumps(obj, indent=2, ensure_ascii=False))
-            else:
-                print(f"ID: {e.id}")
-                print(f"Title: {e.title}")
-                print(f"Description: {e.description or '-'}")
-                print(f"Date: {e.date.isoformat()}")
-                print(f"Start: {e.start_time}")
-                print(f"End: {e.end_dt().strftime('%H:%M')}")
-                print(f"Duration: {e.duration_min} min")
-                print(f"Location: {e.location or '-'}")
-                print(f"Created: {e.create_at.isoformat()}")
-                print(f"Updated: {e.update_at.isoformat()}")
+                print(format_event_table(events))
 
+        elif args.cmd == "show":
+            event, conflicts = svc.show_event_with_conflicts(args.id)
+            if args.json:
+                payload = {
+                    "event": event_to_dict(event),
+                    "conflicts": [event_to_dict(item) for item in conflicts],
+                }
+                print(json.dumps(payload, indent=2, ensure_ascii=False))
+            else:
+                print(format_event_detail(event))
                 if conflicts:
                     print(c_out.yellow("\nConflicts:"))
-                    for c in conflicts:
-                        print(f'- {c.id} "{c.title}" ({c.start_time}-{c.end_dt().strftime("%H:%M")})')
+                    for item in conflicts:
+                        print(
+                            f'- {item.id} "{item.title}" '
+                            f'({item.start_time}-{item.end_dt().strftime("%H:%M")})'
+                        )
                 else:
                     print(c_out.green("\nConflicts: none"))
+
         elif args.cmd == "search":
             results = svc.search_events(args.query, title_only=args.title)
-
             if args.json:
-                print(json.dumps([event_to_dict(e) for e in results], indent=2, ensure_ascii=False))
+                print(
+                    json.dumps(
+                        [event_to_dict(event) for event in results],
+                        indent=2,
+                        ensure_ascii=False,
+                    )
+                )
+            elif not results:
+                print(c_out.yellow(f'Found 0 events matching "{args.query}"'))
             else:
-                if not results:
-                    print(c_out.yellow(f'Found 0 events matching "{args.query}"'))
-                else:
-                    print(c_out.yellow(f'Found {len(results)} event(s) matching "{args.query}":'))
-                    print(_format_search_table(results))
+                print(
+                    c_out.yellow(
+                        f'Found {len(results)} event(s) matching "{args.query}":'
+                    )
+                )
+                print(format_search_table(results))
+
         elif args.cmd == "delete":
-            if args.date:
-                # delete by date
-                to_delete = svc.get_events_on_date(args.date)  # list[Event]
+            _handle_delete(args, svc, c_out, c_err)
 
-                if not to_delete:
-                    if args.json:
-                        print(json.dumps({"date": args.date, "deleted_count": 0, "deleted": []}))
-                    else:
-                        print(c_out.yellow("No events to delete."))
-                    sys.exit(0)
-
-                if args.dry_run:
-                    if args.json:
-                        print(json.dumps({
-                            "action": "dry-run",
-                            "date": args.date,
-                            "targets": [event_to_dict(e) for e in to_delete]
-                        }, indent=2))
-                    else:
-                        print(c_out.yellow(f"Would delete {len(to_delete)} event(s) on {args.date}:"))
-                        for e in to_delete:
-                            print(f'- {e.id} {e.start_time}-{e.end_dt().strftime("%H:%M")} {e.title}')
-                    sys.exit(0)
-
-                if not args.force and not args.json:
-                    print(c_out.yellow(f'About to delete {len(to_delete)} event(s) on {args.date}:'))
-                    for e in to_delete:
-                        print(f'- {e.id} {e.start_time}-{e.end_dt().strftime("%H:%M")} {e.title}')
-                    ans = input("Proceed? [y/N]: ").strip().lower()
-                    if ans not in ("y", "yes"):
-                        print(c_err.red("Aborted."), file=sys.stderr)
-                        sys.exit(1)
-
-                deleted_events = to_delete
-                deleted_count = svc.delete_on_date(args.date)
-
-                if args.json:
-                    print(json.dumps({
-                        "date": args.date,
-                        "deleted_count": deleted_count,
-                        "deleted": [event_to_dict(e) for e in deleted_events]
-                    }, indent=2))
-                else:
-                    print(c_out.green(f"Deleted {deleted_count} event(s)."))
-
-            else:
-                # delete by id
-                e = svc.show_event(args.id)
-
-                if args.dry_run:
-                    if args.json:
-                        print(json.dumps({
-                            "action": "dry-run",
-                            "targets": [event_to_dict(e)]
-                        }, indent=2))
-                    else:
-                        print(c_out.yellow(f'Would delete: {e.id} {e.date.isoformat()} {e.start_time}-{e.end_dt().strftime("%H:%M")} {e.title}'))
-                    sys.exit(0)
-
-                if not args.force and not args.json:
-                    print(c_out.yellow("About to delete:"))
-                    print(f'  {e.id} {e.date.isoformat()} {e.start_time}-{e.end_dt().strftime("%H:%M")} {e.title}')
-                    ans = input("Proceed? [y/N]: ").strip().lower()
-                    if ans not in ("y", "yes"):
-                        print(c_err.red("Aborted."), file=sys.stderr)
-                        sys.exit(1)
-
-                deleted_event = svc.delete_event(args.id)
-                if args.json:
-                    print(json.dumps({
-                        "deleted": [event_to_dict(deleted_event)]
-                    }, indent=2))
-                else:
-                    print(c_out.green(f"Deleted: {deleted_event.id}"))
         elif args.cmd == "edit":
-            e, changes = svc.edit_event(
+            event, changes = svc.edit_event(
                 args.id,
                 title=args.title,
                 description=args.description,
@@ -379,43 +345,165 @@ def main() -> None:
                 time_str=args.time,
                 duration=args.duration,
                 location=args.location,
+                force=args.force,
             )
-
             if args.json:
-                obj = {
-                    "event": event_to_dict(e),
-                    "changes": {k: {"from": v[0], "to": v[1]} for k, v in changes.items()},
+                payload = {
+                    "event": event_to_dict(event),
+                    "changes": {
+                        key: {"from": before, "to": after}
+                        for key, (before, after) in changes.items()
+                    },
                 }
-                print(json.dumps(obj, indent=2, ensure_ascii=False))
+                print(json.dumps(payload, indent=2, ensure_ascii=False))
             else:
-                print(c_out.green(f"Updated: {e.id}"))
+                print(c_out.green(f"Updated: {event.id}"))
                 if not changes:
                     print(c_out.yellow("No changes."))
                 else:
                     print(c_out.bold("Changes:"))
-                    for k, (before, after) in changes.items():
-                        print(f"- {k}: {before} -> {after}")
+                    for key, (before, after) in changes.items():
+                        print(f"- {key}: {before} -> {after}")
+
         elif args.cmd == "agenda":
             if args.week:
                 week = svc.agenda_week()
                 if args.json:
-                    obj = {d.isoformat(): [event_to_dict(e) for e in evs] for d, evs in week.items()}
-                    print(json.dumps(obj, indent=2, ensure_ascii=False))
+                    payload = {
+                        day.isoformat(): [event_to_dict(event) for event in day_events]
+                        for day, day_events in week.items()
+                    }
+                    print(json.dumps(payload, indent=2, ensure_ascii=False))
                 else:
-                    print(_format_week_agenda(week))
+                    print(format_week_agenda(week))
             else:
-                d = svc.parse_date_public(args.date) if args.date else date.today()
-                day_events = svc.agenda_day(d)
+                day = svc.parse_date_public(args.date) if args.date else date.today()
+                day_events = svc.agenda_day(day)
                 if args.json:
-                    print(json.dumps([event_to_dict(e) for e in day_events], indent=2, ensure_ascii=False))
+                    print(events_to_json(day_events))
                 else:
-                    print(_format_day_agenda(d, day_events))
+                    print(format_day_agenda(day, day_events))
         else:
-            build_parser().print_help()
-            sys.exit(0)
+            parser.print_help()
+            raise SystemExit(0)
+
     except KeyboardInterrupt:
         print(c_err.red("\nCancelled."), file=sys.stderr)
         raise SystemExit(130) from None
-    except CalctlError as ex:
-        print(c_err.red(f"Error: {ex}"), file=sys.stderr)
-        sys.exit(ex.exit_code)
+    except CalctlError as exc:
+        print(c_err.red(f"Error: {exc}"), file=sys.stderr)
+        raise SystemExit(exc.exit_code) from None
+
+
+def _handle_delete(
+    args: argparse.Namespace,
+    svc: CalendarService,
+    c_out: Color,
+    c_err: Color,
+) -> None:
+    if args.date:
+        to_delete = svc.get_events_on_date(args.date)
+        if not to_delete:
+            if args.json:
+                print(
+                    json.dumps(
+                        {"date": args.date, "deleted_count": 0, "deleted": []}
+                    )
+                )
+            else:
+                print(c_out.yellow("No events to delete."))
+            raise SystemExit(0)
+
+        if args.dry_run:
+            if args.json:
+                print(
+                    json.dumps(
+                        {
+                            "action": "dry-run",
+                            "date": args.date,
+                            "targets": [event_to_dict(event) for event in to_delete],
+                        },
+                        indent=2,
+                    )
+                )
+            else:
+                print(
+                    c_out.yellow(
+                        f"Would delete {len(to_delete)} event(s) on {args.date}:"
+                    )
+                )
+                for event in to_delete:
+                    print(
+                        f"- {event.id} {event.start_time}-"
+                        f"{event.end_dt().strftime('%H:%M')} {event.title}"
+                    )
+            raise SystemExit(0)
+
+        if not args.force and not args.json:
+            print(
+                c_out.yellow(
+                    f"About to delete {len(to_delete)} event(s) on {args.date}:"
+                )
+            )
+            for event in to_delete:
+                print(
+                    f"- {event.id} {event.start_time}-"
+                    f"{event.end_dt().strftime('%H:%M')} {event.title}"
+                )
+            if not _confirm("Proceed? [y/N]: "):
+                print(c_err.red("Aborted."), file=sys.stderr)
+                raise SystemExit(1)
+
+        deleted_events = to_delete
+        deleted_count = svc.delete_on_date(args.date)
+        if args.json:
+            print(
+                json.dumps(
+                    {
+                        "date": args.date,
+                        "deleted_count": deleted_count,
+                        "deleted": [event_to_dict(event) for event in deleted_events],
+                    },
+                    indent=2,
+                )
+            )
+        else:
+            print(c_out.green(f"Deleted {deleted_count} event(s)."))
+        return
+
+    event = svc.show_event(args.id)
+    if args.dry_run:
+        if args.json:
+            print(
+                json.dumps(
+                    {"action": "dry-run", "targets": [event_to_dict(event)]},
+                    indent=2,
+                )
+            )
+        else:
+            print(
+                c_out.yellow(
+                    f"Would delete: {event.id} {event.date.isoformat()} "
+                    f"{event.start_time}-{event.end_dt().strftime('%H:%M')} "
+                    f"{event.title}"
+                )
+            )
+        raise SystemExit(0)
+
+    if not args.force and not args.json:
+        print(c_out.yellow("About to delete:"))
+        print(
+            f"  {event.id} {event.date.isoformat()} "
+            f"{event.start_time}-{event.end_dt().strftime('%H:%M')} {event.title}"
+        )
+        if not _confirm("Proceed? [y/N]: "):
+            print(c_err.red("Aborted."), file=sys.stderr)
+            raise SystemExit(1)
+
+    deleted_event = svc.delete_event(args.id)
+    if args.json:
+        print(
+            json.dumps({"deleted": [event_to_dict(deleted_event)]}, indent=2)
+        )
+    else:
+        print(c_out.green(f"Deleted: {deleted_event.id}"))

@@ -26,7 +26,7 @@ class TestAddAndRetrieve:
         # Add event
         events = svc.add_event(
             "Team Meeting",
-            "2026-02-10",
+            "2027-02-10",
             "14:00",
             60,
             description="Weekly sync",
@@ -53,16 +53,16 @@ class TestAddAndRetrieve:
         svc, _ = integrated_service
         
         # Add events in specific order
-        svc.add_event("Event 1", "2026-02-15", "10:00", 30)
-        svc.add_event("Event 2", "2026-02-10", "14:00", 45)
-        svc.add_event("Event 3", "2026-02-12", "09:00", 60)
+        svc.add_event("Event 1", "2027-02-15", "10:00", 30)
+        svc.add_event("Event 2", "2027-02-10", "14:00", 45)
+        svc.add_event("Event 3", "2027-02-12", "09:00", 60)
         
         # List should be sorted by date
         events = svc.list_events()
         assert len(events) == 3
-        assert events[0].date == date(2026, 2, 10)
-        assert events[1].date == date(2026, 2, 12)
-        assert events[2].date == date(2026, 2, 15)
+        assert events[0].date == date(2027, 2, 10)
+        assert events[1].date == date(2027, 2, 12)
+        assert events[2].date == date(2027, 2, 15)
 
 
 class TestFullCRUDWorkflow:
@@ -73,7 +73,7 @@ class TestFullCRUDWorkflow:
         svc, data_path = integrated_service
         
         # 1. CREATE
-        events = svc.add_event("Original Title", "2026-02-10", "10:00", 60)
+        events = svc.add_event("Original Title", "2027-02-10", "10:00", 60)
         event_id = events[0].id
         
         # 2. READ
@@ -116,11 +116,11 @@ class TestConflictDetection:
         svc, _ = integrated_service
         
         # Add first event
-        svc.add_event("Meeting 1", "2026-02-10", "14:00", 60)
+        svc.add_event("Meeting 1", "2027-02-10", "14:00", 60)
         
         # Try to add conflicting event
         with pytest.raises(ConflictError) as exc_info:
-            svc.add_event("Meeting 2", "2026-02-10", "14:30", 60)
+            svc.add_event("Meeting 2", "2027-02-10", "14:30", 60)
         
         assert "conflict" in str(exc_info.value).lower()
     
@@ -129,10 +129,10 @@ class TestConflictDetection:
         svc, _ = integrated_service
         
         # Add first event
-        svc.add_event("Meeting 1", "2026-02-10", "14:00", 60)
+        svc.add_event("Meeting 1", "2027-02-10", "14:00", 60)
         
         # Force add conflicting event
-        events = svc.add_event("Meeting 2", "2026-02-10", "14:30", 60, force=True)
+        events = svc.add_event("Meeting 2", "2027-02-10", "14:30", 60, force=True)
         
         assert len(events) == 1
         
@@ -151,7 +151,7 @@ class TestRecurringEvents:
         # Create 5 daily events
         events = svc.add_event(
             "Standup",
-            "2026-02-10",
+            "2027-02-10",
             "09:00",
             15,
             repeat="daily",
@@ -166,7 +166,7 @@ class TestRecurringEvents:
         
         # Verify dates
         for i, event in enumerate(all_events):
-            expected_date = date(2026, 2, 10 + i)
+            expected_date = date(2027, 2, 10 + i)
             assert event.date == expected_date
     
     def test_weekly_recurring_events_persist(self, integrated_service):
@@ -175,7 +175,7 @@ class TestRecurringEvents:
         
         events = svc.add_event(
             "Team Meeting",
-            "2026-02-10",
+            "2027-02-10",
             "14:00",
             60,
             repeat="weekly",
@@ -186,9 +186,9 @@ class TestRecurringEvents:
         
         # Verify dates are 7 days apart
         all_events = svc.list_events()
-        assert all_events[0].date == date(2026, 2, 10)
-        assert all_events[1].date == date(2026, 2, 17)
-        assert all_events[2].date == date(2026, 2, 24)
+        assert all_events[0].date == date(2027, 2, 10)
+        assert all_events[1].date == date(2027, 2, 17)
+        assert all_events[2].date == date(2027, 2, 24)
 
 
 class TestSearchAndFilter:
@@ -199,9 +199,9 @@ class TestSearchAndFilter:
         svc, _ = integrated_service
         
         # Add diverse events
-        svc.add_event("Team Meeting", "2026-02-10", "10:00", 60)
-        svc.add_event("Lunch Break", "2026-02-10", "12:00", 45)
-        svc.add_event("Client Meeting", "2026-02-11", "14:00", 90)
+        svc.add_event("Team Meeting", "2027-02-10", "10:00", 60)
+        svc.add_event("Lunch Break", "2027-02-10", "12:00", 45)
+        svc.add_event("Client Meeting", "2027-02-11", "14:00", 90)
         
         # Search for "meeting"
         results = svc.search_events("meeting")
@@ -213,14 +213,14 @@ class TestSearchAndFilter:
         svc, _ = integrated_service
         
         # Add events on different dates
-        svc.add_event("Event 1", "2026-02-10", "10:00", 60)
-        svc.add_event("Event 2", "2026-02-15", "10:00", 60)
-        svc.add_event("Event 3", "2026-02-20", "10:00", 60)
+        svc.add_event("Event 1", "2027-02-10", "10:00", 60)
+        svc.add_event("Event 2", "2027-02-15", "10:00", 60)
+        svc.add_event("Event 3", "2027-02-20", "10:00", 60)
         
         # Filter by date range
         filtered = svc.list_events(
-            from_date=date(2026, 2, 12),
-            to_date=date(2026, 2, 18)
+            from_date=date(2027, 2, 12),
+            to_date=date(2027, 2, 18)
         )
         
         assert len(filtered) == 1
@@ -235,12 +235,12 @@ class TestDeleteOperations:
         svc, _ = integrated_service
         
         # Add multiple events on same date
-        svc.add_event("Event 1", "2026-02-10", "09:00", 30)
-        svc.add_event("Event 2", "2026-02-10", "14:00", 45)
-        svc.add_event("Event 3", "2026-02-11", "10:00", 60)
+        svc.add_event("Event 1", "2027-02-10", "09:00", 30)
+        svc.add_event("Event 2", "2027-02-10", "14:00", 45)
+        svc.add_event("Event 3", "2027-02-11", "10:00", 60)
         
-        # Delete all events on 2026-02-10
-        count = svc.delete_on_date("2026-02-10")
+        # Delete all events on 2027-02-10
+        count = svc.delete_on_date("2027-02-10")
         assert count == 2
         
         # Verify only Event 3 remains
@@ -258,7 +258,7 @@ class TestDataPersistence:
         store1 = JsonEventStore(temp_data_path)
         svc1 = CalendarService(store1)
         
-        events = svc1.add_event("Persistent Event", "2026-02-10", "10:00", 60)
+        events = svc1.add_event("Persistent Event", "2027-02-10", "10:00", 60)
         event_id = events[0].id
         
         # Destroy service (simulate restart)
@@ -285,7 +285,7 @@ class TestConcurrentOperations:
         svc, _ = integrated_service
         
         # Create event
-        events = svc.add_event("Original", "2026-02-10", "10:00", 60)
+        events = svc.add_event("Original", "2027-02-10", "10:00", 60)
         event_id = events[0].id
         
         # Edit multiple times

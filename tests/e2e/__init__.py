@@ -67,7 +67,7 @@ def run_calctl(*args, **kwargs):
         subprocess.CompletedProcess: Command result
     
     Example:
-        result = run_calctl('add', '--title', 'Test', '--date', '2026-02-10')
+        result = run_calctl('add', '--title', 'Test', '--date', '2027-02-10')
     """
     cmd = ['calctl'] + list(args)
     

@@ -23,7 +23,7 @@ class TestBasicUserFlow:
         result = run_calctl(
             'add',
             '--title', 'Team Meeting',
-            '--date', '2026-02-10',
+            '--date', '2027-02-10',
             '--time', '14:00',
             '--duration', '60',
             '--description', 'Weekly sync',
@@ -44,7 +44,7 @@ class TestBasicUserFlow:
         add_result = run_calctl(
             'add',
             '--title', 'Test Event',
-            '--date', '2026-02-10',
+            '--date', '2027-02-10',
             '--time', '10:00',
             '--duration', '30'
         )
@@ -62,7 +62,7 @@ class TestBasicUserFlow:
             '--json',
             'add',
             '--title', 'Temporary Event',
-            '--date', '2026-02-10',
+            '--date', '2027-02-10',
             '--time', '10:00',
             '--duration', '30'
         )
@@ -95,7 +95,7 @@ class TestJSONOutput:
             '--json',
             'add',
             '--title', 'JSON Test',
-            '--date', '2026-02-10',
+            '--date', '2027-02-10',
             '--time', '10:00',
             '--duration', '30'
         )
@@ -111,9 +111,9 @@ class TestJSONOutput:
     def test_list_with_json_output(self):
         """Test list command with JSON output"""
         # Add some events first
-        run_calctl('add', '--title', 'Event 1', '--date', '2026-02-10', 
+        run_calctl('add', '--title', 'Event 1', '--date', '2027-02-10', 
                   '--time', '10:00', '--duration', '30')
-        run_calctl('add', '--title', 'Event 2', '--date', '2026-02-11', 
+        run_calctl('add', '--title', 'Event 2', '--date', '2027-02-11', 
                   '--time', '14:00', '--duration', '45')
         
         # List with JSON
@@ -153,7 +153,7 @@ class TestErrorHandling:
         result = run_calctl(
             'add',
             '--title', '',
-            '--date', '2026-02-10',
+            '--date', '2027-02-10',
             '--time', '10:00',
             '--duration', '30'
         )
@@ -169,7 +169,7 @@ class TestRecurringEvents:
         result = run_calctl(
             'add',
             '--title', 'Standup',
-            '--date', '2026-02-10',
+            '--date', '2027-02-10',
             '--time', '09:00',
             '--duration', '15',
             '--repeat', 'daily',
@@ -184,7 +184,7 @@ class TestRecurringEvents:
         result = run_calctl(
             'add',
             '--title', 'Team Meeting',
-            '--date', '2026-02-10',
+            '--date', '2027-02-10',
             '--time', '14:00',
             '--duration', '60',
             '--repeat', 'weekly',
@@ -201,11 +201,11 @@ class TestSearchAndFilter:
     def test_search_via_cli(self):
         """Test search command"""
         # Add events on DIFFERENT times to avoid conflicts
-        run_calctl('add', '--title', 'Team Meeting', '--date', '2026-02-10',
+        run_calctl('add', '--title', 'Team Meeting', '--date', '2027-02-10',
                   '--time', '10:00', '--duration', '30')
-        run_calctl('add', '--title', 'Client Meeting', '--date', '2026-02-11',
+        run_calctl('add', '--title', 'Client Meeting', '--date', '2027-02-11',
                   '--time', '14:00', '--duration', '60')  # Different date!
-        run_calctl('add', '--title', 'Lunch Break', '--date', '2026-02-12',
+        run_calctl('add', '--title', 'Lunch Break', '--date', '2027-02-12',
                   '--time', '12:00', '--duration', '45')  # Different date!
         
         # Search for "meeting"
@@ -226,7 +226,7 @@ class TestConflictDetection:
         result1 = run_calctl(
             'add',
             '--title', 'Event 1',
-            '--date', '2026-02-10',
+            '--date', '2027-02-10',
             '--time', '14:00',
             '--duration', '60'
         )
@@ -236,7 +236,7 @@ class TestConflictDetection:
         result2 = run_calctl(
             'add',
             '--title', 'Event 2',
-            '--date', '2026-02-10',
+            '--date', '2027-02-10',
             '--time', '14:30',
             '--duration', '60'
         )
@@ -247,14 +247,14 @@ class TestConflictDetection:
     def test_force_flag_bypasses_conflict_via_cli(self):
         """Test that --force allows conflicting events"""
         # Add first event
-        run_calctl('add', '--title', 'Event 1', '--date', '2026-02-10',
+        run_calctl('add', '--title', 'Event 1', '--date', '2027-02-10',
                   '--time', '14:00', '--duration', '60')
         
         # Force add conflicting event
         result = run_calctl(
             'add',
             '--title', 'Event 2',
-            '--date', '2026-02-10',
+            '--date', '2027-02-10',
             '--time', '14:30',
             '--duration', '60',
             '--force'
@@ -270,7 +270,7 @@ class TestDeleteOperations:
         """Test delete with user confirmation"""
         # Add event
         add_result = run_calctl('add', '--title', 'To Delete',
-                               '--date', '2026-02-10', '--time', '10:00',
+                               '--date', '2027-02-10', '--time', '10:00',
                                '--duration', '30')
         import re
         event_id = re.search(r'evt-[a-f0-9]+', add_result.stdout).group(0)
@@ -284,7 +284,7 @@ class TestDeleteOperations:
         """Test delete with --dry-run flag"""
         # Add event
         add_result = run_calctl('add', '--title', 'Test',
-                               '--date', '2026-02-10', '--time', '10:00',
+                               '--date', '2027-02-10', '--time', '10:00',
                                '--duration', '30')
         import re
         event_id = re.search(r'evt-[a-f0-9]+', add_result.stdout).group(0)
@@ -305,10 +305,10 @@ class TestAgendaViews:
     
     def test_agenda_day_via_cli(self):
         """Test daily agenda view"""
-        result = run_calctl('agenda', '--date', '2026-02-10')
+        result = run_calctl('agenda', '--date', '2027-02-10')
         
         assert result.returncode == 0
-        assert '2026-02-10' in result.stdout
+        assert '2027-02-10' in result.stdout
     
     def test_agenda_week_via_cli(self):
         """Test weekly agenda view"""
@@ -325,7 +325,7 @@ class TestEditOperations:
         """Test editing an event"""
         # Add event
         add_result = run_calctl('add', '--title', 'Original',
-                               '--date', '2026-02-10', '--time', '10:00',
+                               '--date', '2027-02-10', '--time', '10:00',
                                '--duration', '30')
         import re
         event_id = re.search(r'evt-[a-f0-9]+', add_result.stdout).group(0)
@@ -353,15 +353,15 @@ class TestCompleteUserScenarios:
         5. Deletes an event
         """
         # Monday: Morning standup
-        run_calctl('add', '--title', 'Standup', '--date', '2026-02-10',
+        run_calctl('add', '--title', 'Standup', '--date', '2027-02-10',
                   '--time', '09:00', '--duration', '15')
         
         # Monday: Team meeting
-        run_calctl('add', '--title', 'Team Meeting', '--date', '2026-02-10',
+        run_calctl('add', '--title', 'Team Meeting', '--date', '2027-02-10',
                   '--time', '14:00', '--duration', '60')
         
         # Tuesday: Client call
-        run_calctl('add', '--title', 'Client Call', '--date', '2026-02-11',
+        run_calctl('add', '--title', 'Client Call', '--date', '2027-02-11',
                   '--time', '10:00', '--duration', '45')
         
         # View week agenda

@@ -67,6 +67,6 @@ CMD ["--help"]
 # Metadata
 LABEL org.opencontainers.image.title="calctl" \
       org.opencontainers.image.description="A command-line calendar manager" \
-      org.opencontainers.image.version="0.1.0" \
-      org.opencontainers.image.authors="Your Name" \
-      org.opencontainers.image.source="https://github.com/yourusername/calctl"
+      org.opencontainers.image.version="0.2.0" \
+      org.opencontainers.image.authors="ChiChi Zhang" \
+      org.opencontainers.image.source="https://github.com/chichizhang0510/calctl"
